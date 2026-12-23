@@ -228,7 +228,7 @@ $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo
 $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
 $('knowledge').onclick=e=>{const c=e.target.closest('[data-company]');if(c){activeCompany=c.dataset.company;renderInsights();return;}if(e.target.closest('[data-close-company]')){activeCompany='';renderInsights();return;}const b=e.target.closest('[data-open-path]');if(b)openFile(b.dataset.openPath);};
 $('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
-$('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);$('clear-cache').onclick=async()=>{if(!confirm('このブラウザに保存された解析キャッシュをすべて削除しますか？'))return;const ok=await cacheClear();setStatus(ok?'解析キャッシュを削除しました。':'キャッシュを削除できませんでした。');if(selected)await openRepo(selected.full_name);};
+$('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);$('clear-cache').onclick=async()=>{if(!confirm('このブラウザに保存された解析キャッシュをすべて削除しますか？'))return;const ok=await cacheClear();$('scan-state').textContent=ok?'解析キャッシュを削除しました。':'キャッシュを削除できませんでした。';};
 $('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];saveValue(TOKEN_KEY,'');$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('ログアウトしました。前回のリポジトリ選択は保存されています。');};
 try{
  await initAuth();const auth=await finishOAuth();
