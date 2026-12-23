@@ -173,7 +173,7 @@ async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
  $('file-view').hidden=false;$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
  try{
-  if((f.size||0)>1500000){$('file-view').innerHTML='<p>1.5MBを超えるファイルのプレビューは省略しました。</p>';return;}
+  if((f.size||0)>1500000){$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
   const ext=extension(path),head='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div>';
   if(isDocumentFile(f)){
    const text=extractedText[path]||await extractDocumentText(f);extractedText[path]=text;
@@ -203,5 +203,5 @@ $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.da
 $('knowledge').onclick=e=>{const b=e.target.closest('[data-open-path]');if(b)openFile(b.dataset.openPath);};
 $('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
 $('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);
-$('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('切断しました。');};
+$('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('切断しました。');};
 try{await initAuth();const auth=await finishOAuth();if(auth)await connect(auth.token);}catch(e){setStatus(e.message);}
