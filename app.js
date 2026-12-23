@@ -3,7 +3,8 @@ import {GitHub} from './assets/github.js?v=1';
 
 const $=id=>document.getElementById(id);
 let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={};
-let markdown=null,sanitizer=null;
+let markdown=null,sanitizer=null,pdfjs=null,mammoth=null,xlsx=null;
+const extractedText={};
 try {
   const [m,d]=await Promise.all([
     import('https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.esm.js'),
@@ -11,6 +12,17 @@ try {
   ]);
   markdown=m.marked; sanitizer=d.default;
   markdown.setOptions({gfm:true,breaks:true});
+  const modules=await Promise.allSettled([
+    import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'),
+    import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm'),
+    import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
+  ]);
+  if(modules[0].status==='fulfilled'){
+    pdfjs=modules[0].value;
+    pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+  }
+  if(modules[1].status==='fulfilled')mammoth=modules[1].value.default||modules[1].value;
+  if(modules[2].status==='fulfilled')xlsx=modules[2].value.default||modules[2].value;
 } catch(e) { console.warn('Markdown preview libraries unavailable; using plain text.',e); }
 
 const setStatus=s=>$('status').textContent=s;
@@ -35,6 +47,51 @@ function categorize(path,content=''){
  for(const [name,re] of rules)if(re.test(p))return name;
  return 'その他';
 }
+function isDocumentFile(f){return /\.(pdf|docx|xlsx|xls|csv)$/i.test(f.path);}
+async function extractDocumentText(f){
+ const ext=extension(f.path),bytes=await gh.blobBytes(selected,f.sha);
+ if(ext==='pdf'){
+  if(!pdfjs)throw Error('PDF解析ライブラリを読み込めませんでした');
+  const doc=await pdfjs.getDocument({data:bytes}).promise;let text='';
+  for(let n=1;n<=Math.min(doc.numPages,30);n++){
+   const page=await doc.getPage(n),data=await page.getTextContent();
+   text+='\n'+data.items.map(x=>x.str||'').join(' ');
+  }
+  return text.slice(0,60000);
+ }
+ if(ext==='docx'){
+  if(!mammoth)throw Error('Word解析ライブラリを読み込めませんでした');
+  const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  const result=await mammoth.extractRawText({arrayBuffer:buffer});
+  return (result.value||'').slice(0,60000);
+ }
+ if(ext==='xlsx'||ext==='xls'||ext==='csv'){
+  if(!xlsx)throw Error('Excel解析ライブラリを読み込めませんでした');
+  const book=xlsx.read(bytes,{type:'array',cellDates:true});
+  return book.SheetNames.slice(0,12).map(name=>'【シート: '+name+'】\n'+xlsx.utils.sheet_to_csv(book.Sheets[name])).join('\n').slice(0,60000);
+ }
+ return '';
+}
+function extractCompanies(path,content){
+ const found=new Set(),source=path+'\n'+content.slice(0,50000);
+ const patterns=[/(株式会社|有限会社|合同会社|合資会社|合名会社)\s*[ぁ-んァ-ヶ一-龠A-Za-z0-9・＆&ー＿_（）()]{1,30}/g,/[ぁ-んァ-ヶ一-龠A-Za-z0-9・＆&ー＿_（）()]{1,30}\s*(株式会社|有限会社|合同会社)/g];
+ for(const re of patterns)for(const m of source.matchAll(re)){const name=m[0].replace(/[\s　]+/g,' ').trim();if(name.length<=32)found.add(name);}
+ return [...found].slice(0,8);
+}
+function buildKnowledge(){
+ const companies=new Map(),selections=[],docs=[];
+ for(const f of files){
+  const category=analysis[f.path]?.category||categorize(f.path),content=extractedText[f.path]||'';
+  if(['選考状況','面接','予定・締切','説明会・インターン'].includes(category))selections.push(f);
+  if(['ES・応募書類','履歴書・職務経歴書'].includes(category))docs.push(f);
+  for(const name of extractCompanies(f.path,content)){
+   if(!companies.has(name))companies.set(name,{name,files:[],categories:new Set()});
+   const item=companies.get(name);item.files.push(f);item.categories.add(category);
+  }
+ }
+ return {companies:[...companies.values()].sort((a,b)=>b.files.length-a.files.length),selections,docs};
+}
+
 function iconFor(path){const ext=extension(path);return ({md:'▤',mdx:'▤',pdf:'▧',json:'{}',csv:'▦',txt:'≡',docx:'▧',xlsx:'▦',png:'▧',jpg:'▧',jpeg:'▧'})[ext]||'·';}
 async function connect(token){gh=new GitHub(token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('リポジトリを取得しています…');await loadRepos();}
 async function loadRepos(){repos=await gh.repos();renderRepos();show('picker');setStatus('');}
