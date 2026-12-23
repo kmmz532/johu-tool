@@ -25,6 +25,17 @@ try {
   if(modules[2].status==='fulfilled')xlsx=modules[2].value.default||modules[2].value;
 } catch(e) { console.warn('Markdown preview libraries unavailable; using plain text.',e); }
 
+if(!pdfjs||!mammoth||!xlsx){
+ const modules=await Promise.allSettled([
+  import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'),
+  import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm'),
+  import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
+ ]);
+ if(!pdfjs&&modules[0].status==='fulfilled'){pdfjs=modules[0].value;pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';}
+ if(!mammoth&&modules[1].status==='fulfilled')mammoth=modules[1].value.default||modules[1].value.mammoth||modules[1].value;
+ if(!xlsx&&modules[2].status==='fulfilled')xlsx=modules[2].value.default||modules[2].value;
+}
+
 const setStatus=s=>$('status').textContent=s;
 function show(id){for(const name of ['welcome','picker','workspace'])$(name).hidden=name!==id;}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -103,7 +114,7 @@ function renderRepos(){
 }
 async function openRepo(name){
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
- show('workspace');$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
+ show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
  $('tree').innerHTML='<div class="loading">ファイル構造を読み込んでいます…</div>';$('insights').innerHTML='<div class="loading">解析中…</div>';$('summary-grid').innerHTML='';
  $('file-view').hidden=true;
  try{
@@ -157,21 +168,22 @@ function renderInsights(){
 async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
  $('file-view').hidden=false;$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
- $('close-file').onclick=()=>{$('file-view').hidden=true;};
  try{
-  if(f.size>500000){$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p>ファイルが大きいためプレビューを省略しました。</p>';bindClose();return;}
-  const content=await gh.file(selected,path,f.sha),ext=extension(path);
-  const head='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div>';
-  if(ext==='md'||ext==='mdx'){
-   let body='<pre class="code-preview">'+esc(content)+'</pre>';
-   if(markdown&&sanitizer){body='<article class="markdown-preview">'+sanitizer.sanitize(markdown.parse(content))+'</article>';}
-   $('file-view').innerHTML=head+body;
-  }else if(isDocumentFile(f)){
+  if((f.size||0)>1500000){$('file-view').innerHTML='<p>1.5MBを超えるファイルのプレビューは省略しました。</p>';return;}
+  const ext=extension(path),head='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div>';
+  if(isDocumentFile(f)){
    const text=extractedText[path]||await extractDocumentText(f);extractedText[path]=text;
    $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(text||'文書からテキストを抽出できませんでした。')+'</pre>';
   }else if(['png','jpg','jpeg','gif','webp','zip'].includes(ext)){
    $('file-view').innerHTML=head+'<p>このファイル形式はテキストプレビュー対象外です。</p>';
-  }else $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
+  }else{
+   const content=await gh.file(selected,path,f.sha);
+   if(ext==='md'||ext==='mdx'){
+    let body='<pre class="code-preview">'+esc(content)+'</pre>';
+    if(markdown&&sanitizer)body='<article class="markdown-preview">'+sanitizer.sanitize(markdown.parse(content))+'</article>';
+    $('file-view').innerHTML=head+body;
+   }else $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
+  }
   bindClose();
  }catch(e){$('file-view').innerHTML='<p class="error">'+esc(e.message)+'</p>';}
 }
