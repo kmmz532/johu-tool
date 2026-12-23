@@ -71,3 +71,6 @@ body.file-modal-open{overflow:hidden}
 .file-breadcrumb .crumb-sep{color:#566579}
 .file-view-title strong{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:700px){.content-search-results{max-height:280px}.file-breadcrumb{gap:5px;font-size:10px}}
+
+.search-highlight{background:#f6d66b;color:#17202b;border-radius:3px;padding:0 2px;box-shadow:0 0 0 1px #f6d66b55}
+.content-hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
