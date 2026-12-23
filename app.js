@@ -135,7 +135,7 @@ function renderRepos(){
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
- closeFile();activeCompany='';selectedPath='';openFolders.clear();
+ closeFile();activeCompany='';selectedPath='';openFolders.clear();$('content-search').value='';$('content-search-results').hidden=true;$('content-search-results').innerHTML='';
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
  saveValue(REPO_KEY,selected.full_name);
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
@@ -239,7 +239,7 @@ async function openFile(path){
   }else if(ext==='zip'){
    view.innerHTML=head+'<p>ZIPファイルの内容プレビューには対応していません。</p>';
   }else{
-   const content=await gh.file(selected,path,f.sha);
+   const content=extractedText[path]||await gh.file(selected,path,f.sha);
    if(ext==='md'||ext==='mdx'){
     let body='<pre class="code-preview">'+esc(content)+'</pre>';
     if(markdown&&sanitizer)body='<article class="markdown-preview">'+sanitizer.sanitize(markdown.parse(content))+'</article>';
