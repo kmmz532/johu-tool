@@ -1,5 +1,5 @@
 import {initAuth,startOAuth,finishOAuth} from './assets/auth.js?v=1';
-import {GitHub} from './assets/github.js?v=1';
+import {GitHub} from './assets/github.js?v=2';
 
 const $=id=>document.getElementById(id);
 let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={};
@@ -15,7 +15,7 @@ try {
   const modules=await Promise.allSettled([
     import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'),
     import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm'),
-    import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
+    import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs')
   ]);
   if(modules[0].status==='fulfilled'){
     pdfjs=modules[0].value;
@@ -29,7 +29,7 @@ if(!pdfjs||!mammoth||!xlsx){
  const modules=await Promise.allSettled([
   import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'),
   import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm'),
-  import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
+  import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs')
  ]);
  if(!pdfjs&&modules[0].status==='fulfilled'){pdfjs=modules[0].value;pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';}
  if(!mammoth&&modules[1].status==='fulfilled')mammoth=modules[1].value.default||modules[1].value.mammoth||modules[1].value;
