@@ -204,8 +204,8 @@ function renderInsights(){
 }
 async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
- document.querySelectorAll('.file-row.is-selected').forEach(x=>x.classList.remove('is-selected'));
- document.querySelectorAll('.file-row[data-path="'+CSS.escape(path)+'"]').forEach(x=>x.classList.add('is-selected'));
+ selectedPath=path;
+ $('tree').querySelectorAll('.file-row').forEach(x=>x.classList.toggle('is-selected',x.dataset.path===path));
  const view=$('file-view');view.hidden=false;view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
  view.scrollIntoView({behavior:'smooth',block:'start'});
  try{
