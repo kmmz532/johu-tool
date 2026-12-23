@@ -18,7 +18,7 @@ function show(id){for(const name of ['welcome','picker','workspace'])$(name).hid
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function formatSize(n){if(!n)return '';return n<1024?n+' B':(n/1024).toFixed(1)+' KB';}
 function extension(path){return path.split('.').pop().toLowerCase();}
-function isTextFile(f){const p=f.path.toLowerCase();if(/(^|\\/)(\\.env|secrets?|credentials?)(\\.|$)|\\.(pem|key|p12|pfx)$/i.test(p))return false;return /^(md|mdx|txt|text|json|csv|tsv|yaml|yml|toml|xml|html|htm|css|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|c|h|cpp|sh|sql|log|ini|gitignore)$/i.test(extension(f.path));}
+function isTextFile(f){const p=f.path.toLowerCase(),parts=p.split('/');if(parts.some(x=>/^\\.env($|\\.)/.test(x)||/^(secrets?|credentials?)(\\.|$)/.test(x))||/\\.(pem|key|p12|pfx)$/i.test(p))return false;return /^(md|mdx|txt|text|json|csv|tsv|yaml|yml|toml|xml|html|htm|css|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|c|h|cpp|sh|sql|log|ini|gitignore)$/i.test(extension(f.path));}
 function categorize(path,content=''){
  const p=(path+' '+content.slice(0,12000)).toLowerCase();
  const rules=[
