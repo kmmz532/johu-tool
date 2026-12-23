@@ -18,7 +18,7 @@ function show(id){for(const name of ['welcome','picker','workspace'])$(name).hid
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function formatSize(n){if(!n)return '';return n<1024?n+' B':(n/1024).toFixed(1)+' KB';}
 function extension(path){return path.split('.').pop().toLowerCase();}
-function isTextFile(f){return /^(md|mdx|txt|text|json|csv|tsv|yaml|yml|toml|xml|html|htm|css|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|c|h|cpp|sh|sql|log|ini|env|gitignore)$/i.test(extension(f.path));}
+function isTextFile(f){const p=f.path.toLowerCase();if(/(^|\\/)(\\.env|secrets?|credentials?)(\\.|$)|\\.(pem|key|p12|pfx)$/i.test(p))return false;return /^(md|mdx|txt|text|json|csv|tsv|yaml|yml|toml|xml|html|htm|css|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|c|h|cpp|sh|sql|log|ini|gitignore)$/i.test(extension(f.path));}
 function categorize(path,content=''){
  const p=(path+' '+content.slice(0,12000)).toLowerCase();
  const rules=[
@@ -86,7 +86,7 @@ async function analyzeContents(){
  async function worker(){
   while(queue.length){
    const f=queue.shift();if(!f)break;
-   try{const content=await gh.file(selected,f.path,f.sha);analysis[f.path]={category:categorize(f.path,content),excerpt:content.slice(0,1600)};}
+   try{const content=await gh.file(selected,f.path,f.sha);analysis[f.path]={category:categorize(f.path,content)};}
    catch(e){analysis[f.path]={category:categorize(f.path),error:true};}
    done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;
   }
@@ -127,7 +127,7 @@ $('repo-search').oninput=renderRepos;
 $('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
-$('tree').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery=category.dataset.category;$('file-search').value='';renderTree();return;}const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
+$('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};\n$('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
 $('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);
 $('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('切断しました。');};
 try{await initAuth();const auth=await finishOAuth();if(auth)await connect(auth.token);}catch(e){setStatus(e.message);}
