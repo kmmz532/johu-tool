@@ -5,6 +5,9 @@ const $=id=>document.getElementById(id);
 let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='';
 let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;
 const extractedText={};
+const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
+function savedValue(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
+function saveValue(key,value){try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);}catch(e){setStatus('ブラウザの保存領域を利用できません。');}}
 try {
   const [m,d]=await Promise.all([
     import('https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.esm.js'),
@@ -99,7 +102,7 @@ function buildKnowledge(){
  return {companies:[...companies.values()].sort((a,b)=>b.files.length-a.files.length),selections,docs,dates};
 }
 function iconFor(path){const ext=extension(path);return ({md:'▤',mdx:'▤',pdf:'▧',json:'{}',csv:'▦',txt:'≡',docx:'▧',xlsx:'▦',png:'▧',jpg:'▧',jpeg:'▧'})[ext]||'·';}
-async function connect(token){gh=new GitHub(token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('リポジトリを取得しています…');await loadRepos();}
+async function connect(token){gh=new GitHub(token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('リポジトリを取得しています…');await loadRepos();saveValue(TOKEN_KEY,token);const remembered=savedValue(REPO_KEY);if(remembered&&repos.some(r=>r.full_name===remembered)){await openRepo(remembered);}else if(remembered){setStatus('前回のリポジトリが見つかりません。別のリポジトリを選択してください。');}}
 async function loadRepos(){repos=await gh.repos();renderRepos();show('picker');setStatus('');}
 function renderRepos(){
  const q=$('repo-search').value.trim().toLowerCase();
@@ -110,6 +113,7 @@ function renderRepos(){
 async function openRepo(name){
  activeCompany='';
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
+ saveValue(REPO_KEY,selected.full_name);
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
  $('tree').innerHTML='<div class="loading">ファイル構造を読み込んでいます…</div>';$('insights').innerHTML='<div class="loading">解析中…</div>';$('summary-grid').innerHTML='';
  $('file-view').hidden=true;
@@ -201,5 +205,5 @@ $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.da
 $('knowledge').onclick=e=>{const c=e.target.closest('[data-company]');if(c){activeCompany=c.dataset.company;renderInsights();return;}if(e.target.closest('[data-close-company]')){activeCompany='';renderInsights();return;}const b=e.target.closest('[data-open-path]');if(b)openFile(b.dataset.openPath);};
 $('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
 $('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);
-$('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('切断しました。');};
-try{await initAuth();const auth=await finishOAuth();if(auth)await connect(auth.token);}catch(e){setStatus(e.message);}
+$('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];saveValue(TOKEN_KEY,'');$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('ログアウトしました。前回のリポジトリ選択は保存されています。');};
+try{await initAuth();const auth=await finishOAuth();if(auth){await connect(auth.token);}else{const token=savedValue(TOKEN_KEY);if(token){try{await connect(token);}catch(e){saveValue(TOKEN_KEY,'');gh=null;$('logout').hidden=true;$('account-label').textContent='';show('welcome');setStatus('保存された認証情報を利用できません。もう一度GitHubにログインしてください。');}}}}catch(e){setStatus(e.message);}
