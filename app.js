@@ -134,7 +134,7 @@ function renderRepos(){
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
- activeCompany='';
+ closeFile();activeCompany='';
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
  saveValue(REPO_KEY,selected.full_name);
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
@@ -197,7 +197,9 @@ function renderInsights(){
 }
 async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
- $('file-view').hidden=false;$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
+ $('file-view').hidden=false;
+ $('file-view').scrollTop=0;
+ document.body.classList.add('file-modal-open');$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
  try{
   if((f.size||0)>1500000){$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
   const ext=extension(path),head='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div>';
@@ -217,7 +219,10 @@ async function openFile(path){
   bindClose();
  }catch(e){$('file-view').innerHTML='<p class="error">'+esc(e.message)+'</p>';}
 }
-function bindClose(){const b=$('close-file');if(b)b.onclick=()=>{$('file-view').hidden=true;};}
+function closeFile(){ $('file-view').hidden=true;document.body.classList.remove('file-modal-open'); }
+function bindClose(){const b=$('close-file');if(b)b.onclick=closeFile;}
+$('file-view').onclick=e=>{if(e.target===$('file-view'))closeFile();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('file-view').hidden)closeFile();});
 $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){setStatus(e.message);}};
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
