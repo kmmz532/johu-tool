@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10151d"><meta name="description" content="GitHub上の就活情報を整理・管理するワークスペース。">
-<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=4">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=5">
 <title>Johu — Career Workspace</title>
-<script type="module" src="./app.js?v=4"></script>
+<script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="./"><span class="brand-mark">J</span><span>johu<span class="brand-dot">.</span></span></a><div class="topbar-right"><span id="account-label" class="account-label"></span><button id="logout" class="quiet" hidden>ログアウト</button></div></header>
@@ -15,11 +15,11 @@
 <h1>就活の情報を、<br><span class="gradient">ひとつの場所に。</span></h1>
 <p class="lead">GitHubにあるあなたの情報を読み込み、今のファイル構成に合わせて整理します。<br>管理対象のリポジトリは、あなた自身が選択します。</p>
 <div class="connect-card"><div class="connect-icon">⌘</div><div class="connect-copy"><strong>GitHubと接続</strong><span>Privateリポジトリにも対応。選択したリポジトリだけを読み込みます。</span></div><button id="oauth" class="primary">GitHubでログイン <span>↗</span></button></div>
-<details class="pat-panel"><summary>Personal Access Tokenで接続</summary><form id="pat-form"><input id="pat" type="password" autocomplete="off" placeholder="github_pat_..." required><button class="secondary">接続</button></form><small>トークンはこのタブのメモリ内だけで使用し、永続化しません。Privateリポジトリの読み取り権限が必要です。</small></details>
+<details class="pat-panel"><summary>Personal Access Tokenで接続</summary><form id="pat-form"><input id="pat" type="password" autocomplete="off" placeholder="github_pat_..." required><button class="secondary">接続</button></form><small>認証情報はこのブラウザに保存され、次回から自動で再接続します。共有PCでは必ずログアウトしてください。Privateリポジトリの読み取り権限が必要です。</small></details>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 </section>
 <section id="picker" hidden>
-<div class="section-head"><div><div class="eyebrow">SELECT YOUR SOURCE</div><h1>管理するリポジトリを選択</h1><p>リポジトリ名はアプリに固定されません。Privateも含めて一覧から選べます。</p></div><button id="refresh" class="secondary">↻ 更新</button></div>
+<div class="section-head"><div><div class="eyebrow">SELECT YOUR SOURCE</div><h1>管理するリポジトリを選択</h1><p>前回選んだリポジトリは自動で開きます。別のリポジトリへの切り替えもいつでもできます。</p></div><button id="refresh" class="secondary">↻ 更新</button></div>
 <div class="picker-tools"><input id="repo-search" type="search" placeholder="リポジトリ名・説明で検索"><div class="filter-row"><button class="filter active" data-filter="all">すべて</button><button class="filter" data-filter="private">Private</button><button class="filter" data-filter="public">Public</button></div></div>
 <div id="repo-list" class="repo-grid"></div><p id="repo-empty" class="empty" hidden>一致するリポジトリがありません。</p>
 </section>
