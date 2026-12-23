@@ -102,7 +102,21 @@ function buildKnowledge(){
  return {companies:[...companies.values()].sort((a,b)=>b.files.length-a.files.length),selections,docs,dates};
 }
 function iconFor(path){const ext=extension(path);return ({md:'▤',mdx:'▤',pdf:'▧',json:'{}',csv:'▦',txt:'≡',docx:'▧',xlsx:'▦',png:'▧',jpg:'▧',jpeg:'▧'})[ext]||'·';}
-async function connect(token){gh=new GitHub(token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('リポジトリを取得しています…');await loadRepos();saveValue(TOKEN_KEY,token);const remembered=savedValue(REPO_KEY);if(remembered&&repos.some(r=>r.full_name===remembered)){await openRepo(remembered);}else if(remembered){setStatus('前回のリポジトリが見つかりません。別のリポジトリを選択してください。');}}
+async function connect(token){
+ const client=new GitHub(token);setStatus('GitHubに接続しています…');
+ try{
+  const available=await client.repos();
+  gh=client;repos=available;renderRepos();show('picker');
+  saveValue(TOKEN_KEY,token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('');
+  const remembered=savedValue(REPO_KEY);
+  if(remembered&&repos.some(r=>r.full_name===remembered))await openRepo(remembered);
+  else if(remembered)setStatus('前回のリポジトリが見つかりません。別のリポジトリを選択してください。');
+ }catch(error){
+  gh=null;repos=[];selected=null;$('account-label').textContent='';$('logout').hidden=true;show('welcome');
+  throw error;
+ }
+}
+function isAuthError(error){return error?.status===401;}
 async function loadRepos(){repos=await gh.repos();renderRepos();show('picker');setStatus('');}
 function renderRepos(){
  const q=$('repo-search').value.trim().toLowerCase();
