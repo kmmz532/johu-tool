@@ -92,7 +92,7 @@ function extractCompanies(path,content){
 function buildKnowledge(){
  const companies=new Map(),selections=[],docs=[],dates=[];
  for(const f of files){
-  const category=analysis[f.path]?.category||categorize(f.path,content),content=extractedText[f.path]||'',source=f.path+'\n'+content;
+  const content=extractedText[f.path]||'',category=analysis[f.path]?.category||categorize(f.path,content),source=f.path+'\n'+content;
   if(['選考状況','面接','予定・締切','説明会・インターン'].includes(category))selections.push(f);
   if(['ES・応募書類','履歴書・職務経歴書'].includes(category))docs.push(f);
   const status=(source.match(/書類選考|ES提出|一次面接|二次面接|最終面接|内定|不採用|辞退|説明会|応募済み|選考中|カジュアル面談/)||[])[0]||'';
