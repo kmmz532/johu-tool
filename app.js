@@ -197,32 +197,41 @@ function renderInsights(){
 }
 async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
- $('file-view').hidden=false;
- $('file-view').scrollTop=0;
- document.body.classList.add('file-modal-open');$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
+ document.querySelectorAll('.file-row.is-selected').forEach(x=>x.classList.remove('is-selected'));
+ document.querySelectorAll('.file-row[data-path="'+CSS.escape(path)+'"]').forEach(x=>x.classList.add('is-selected'));
+ const view=$('file-view');view.hidden=false;view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
+ view.scrollIntoView({behavior:'smooth',block:'start'});
  try{
-  if((f.size||0)>1500000){$('file-view').innerHTML='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div><p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
-  const ext=extension(path),head='<div class="file-view-head"><strong>'+esc(path)+'</strong><button id="close-file" class="quiet">閉じる</button></div>';
+  if((f.size||0)>1500000){view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
+  const ext=extension(path),head='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div>';
   if(isDocumentFile(f)){
    const text=extractedText[path]||await extractDocumentText(f);extractedText[path]=text;
-   $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(text||'文書からテキストを抽出できませんでした。')+'</pre>';
-  }else if(['png','jpg','jpeg','gif','webp','zip'].includes(ext)){
-   $('file-view').innerHTML=head+'<p>このファイル形式はテキストプレビュー対象外です。</p>';
+   view.innerHTML=head+'<pre class="code-preview">'+esc(text||'文書からテキストを抽出できませんでした。')+'</pre>';
+  }else if(['png','jpg','jpeg','gif','webp'].includes(ext)){
+   const bytes=await gh.blobBytes(selected,f.sha),blob=new Blob([bytes]),url=URL.createObjectURL(blob);
+   view.innerHTML=head+'<div class="image-preview"><img src="'+url+'" alt="'+esc(path)+'"></div>';
+   view.querySelector('img').addEventListener('load',()=>{view.dataset.objectUrl=url;},{once:true});
+   view.dataset.objectUrl=url;
+  }else if(ext==='zip'){
+   view.innerHTML=head+'<p>ZIPファイルの内容プレビューには対応していません。</p>';
   }else{
    const content=await gh.file(selected,path,f.sha);
    if(ext==='md'||ext==='mdx'){
     let body='<pre class="code-preview">'+esc(content)+'</pre>';
     if(markdown&&sanitizer)body='<article class="markdown-preview">'+sanitizer.sanitize(markdown.parse(content))+'</article>';
-    $('file-view').innerHTML=head+body;
-   }else $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
+    view.innerHTML=head+body;
+   }else view.innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
   }
   bindClose();
- }catch(e){$('file-view').innerHTML='<p class="error">'+esc(e.message)+'</p>';}
+ }catch(e){view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p class="error">'+esc(e.message)+'</p>';bindClose();}
 }
-function closeFile(){ $('file-view').hidden=true;document.body.classList.remove('file-modal-open'); }
+function closeFile(){
+ const view=$('file-view'),url=view.dataset.objectUrl;
+ if(url)URL.revokeObjectURL(url);
+ delete view.dataset.objectUrl;view.hidden=true;view.innerHTML='';
+ document.querySelectorAll('.file-row.is-selected').forEach(x=>x.classList.remove('is-selected'));
+}
 function bindClose(){const b=$('close-file');if(b)b.onclick=closeFile;}
-$('file-view').onclick=e=>{if(e.target===$('file-view'))closeFile();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('file-view').hidden)closeFile();});
 $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){setStatus(e.message);}};
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
