@@ -206,4 +206,17 @@ $('knowledge').onclick=e=>{const c=e.target.closest('[data-company]');if(c){acti
 $('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
 $('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);
 $('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];saveValue(TOKEN_KEY,'');$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('ログアウトしました。前回のリポジトリ選択は保存されています。');};
-try{await initAuth();const auth=await finishOAuth();if(auth){await connect(auth.token);}else{const token=savedValue(TOKEN_KEY);if(token){try{await connect(token);}catch(e){saveValue(TOKEN_KEY,'');gh=null;$('logout').hidden=true;$('account-label').textContent='';show('welcome');setStatus('保存された認証情報を利用できません。もう一度GitHubにログインしてください。');}}}}catch(e){setStatus(e.message);}
+try{
+ await initAuth();const auth=await finishOAuth();
+ if(auth)await connect(auth.token);
+ else{
+  const token=savedValue(TOKEN_KEY);
+  if(token){
+   try{await connect(token);}
+   catch(error){
+    if(isAuthError(error)){saveValue(TOKEN_KEY,'');setStatus('保存された認証情報が失効しています。もう一度GitHubにログインしてください。');}
+    else setStatus('GitHubへの再接続に失敗しました。通信状況やAPI利用制限を確認して、もう一度お試しください。');
+   }
+  }
+ }
+}catch(error){setStatus(error.message);}
