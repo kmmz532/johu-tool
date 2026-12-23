@@ -265,6 +265,7 @@ async function openFile(path,searchHit=null){
    }else view.innerHTML=head+'<pre class="code-preview">'+(searchHit?highlightTextHtml(content,searchHit.query):esc(content))+'</pre>';
   }
   bindClose();
+  if(searchHit){const mark=view.querySelector('.search-highlight');if(mark)mark.scrollIntoView({behavior:'smooth',block:'center'});}
  }catch(e){view.innerHTML=head+'<p class="error">'+esc(e.message)+'</p>';bindClose();}
 }
 function closeFile(){
