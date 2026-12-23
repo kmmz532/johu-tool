@@ -11,3 +11,6 @@
 @media(max-width:700px){.company-source{align-items:flex-start;flex-wrap:wrap}.company-source>div{width:100%}.company-detail{padding:14px}}
 
 .repo-remembered{font-size:10px;color:var(--accent);background:#9de4d11a;border:1px solid #9de4d144;border-radius:6px;padding:4px 7px;white-space:nowrap}
+
+.workspace-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.workspace-actions{justify-content:flex-end}.workspace-head{flex-wrap:wrap}}
