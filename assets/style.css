@@ -14,3 +14,14 @@
 
 .workspace-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:700px){.workspace-actions{justify-content:flex-end}.workspace-head{flex-wrap:wrap}}
+
+/* File preview is a viewport-level dialog, not appended below the insights. */
+.file-modal:not([hidden]){position:fixed;inset:0;z-index:50;display:block;overflow:auto;padding:5vh 20px;background:#080d14df;backdrop-filter:blur(8px)}
+.file-modal>*{max-width:920px;margin-left:auto;margin-right:auto}
+.file-modal .file-view-head{position:sticky;top:0;z-index:1;padding:15px 18px;background:#1b2633;border:1px solid var(--line);border-radius:13px 13px 0 0;overflow-wrap:anywhere}
+.file-modal .file-view-head strong{overflow-wrap:anywhere}
+.file-modal .file-view-head .quiet{flex:none;background:#2a3949;color:var(--text);padding:9px 13px}
+.file-modal .code-preview,.file-modal .markdown-preview{max-width:920px;max-height:none;min-height:160px;margin:0 auto 5vh;padding:24px;background:#141d28;border:1px solid var(--line);border-top:0;border-radius:0 0 13px 13px;overflow:auto}
+.file-modal>p{padding:24px;background:#141d28;border:1px solid var(--line);border-radius:0 0 13px 13px;color:var(--muted)}
+body.file-modal-open{overflow:hidden}
+@media(max-width:700px){.file-modal:not([hidden]){padding:12px 10px}.file-modal .code-preview,.file-modal .markdown-preview{padding:15px;max-height:none}}
