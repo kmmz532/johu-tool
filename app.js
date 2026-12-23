@@ -137,26 +137,22 @@ function renderTree(){
  $('tree').innerHTML=list.length?treeHtml(buildTree(list)):'<p class="empty">一致するファイルがありません。</p>';
 }
 async function analyzeContents(){
- const candidates=files.filter(f=>isTextFile(f)&&f.size<=200000).slice(0,80);
- const queue=[...candidates];let done=0;
+ const candidates=files.filter(f=>(isTextFile(f)||isDocumentFile(f))&&(f.size||0)<=1500000).slice(0,100);
+ const queue=[...candidates];let done=0,failed=0;
  $('scan-state').textContent='内容を解析中 0/'+candidates.length;
- async function worker(){
-  while(queue.length){
-   const f=queue.shift();if(!f)break;
-   try{const content=await gh.file(selected,f.path,f.sha);analysis[f.path]={category:categorize(f.path,content)};}
-   catch(e){analysis[f.path]={category:categorize(f.path),error:true};}
-   done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;
-  }
- }
- await Promise.all(Array.from({length:Math.min(4,candidates.length)},worker));
- $('scan-state').textContent='内容解析済み';
+ async function worker(){while(queue.length){const f=queue.shift();if(!f)break;try{const content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);extractedText[f.path]=content;analysis[f.path]={category:categorize(f.path,content),extracted:true,kind:extension(f.path)};}catch(e){failed++;analysis[f.path]={category:categorize(f.path),error:true,kind:extension(f.path)};}done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
+ await Promise.all(Array.from({length:Math.min(3,candidates.length)},worker));
+ $('scan-state').textContent='解析済み '+(done-failed)+' / '+done+(failed?' · '+failed+'件は読取不可':'');
 }
 function renderInsights(){
  const groups={};for(const f of files){const category=analysis[f.path]?.category||categorize(f.path);groups[category]=(groups[category]||0)+1;}
- const categories=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
- const analyzed=Object.keys(analysis).length;
- $('summary-grid').innerHTML=[['FILES',files.length,'登録ファイル'],['CATEGORIES',categories.length,'情報カテゴリ'],['CONTENT SCAN',analyzed,'内容を確認したファイル']].map(x=>'<article class="metric"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span>'+x[2]+'</span></article>').join('');
- $('insights').innerHTML='<p class="insight-intro">フォルダ・ファイル名に加え、読み取り可能なテキストファイルの内容も確認して分類しています。リポジトリの内容は変更していません。</p><div class="category-list">'+(categories.length?categories.map(([name,count])=>'<button class="category-item" data-category="'+esc(name)+'"><span>'+esc(name)+'</span><strong>'+count+'</strong></button>').join(''):'<p>ファイルが見つかりません。</p>')+'</div><div class="suggestion"><strong>解析範囲</strong><p>'+analyzed+'件のテキストファイルを解析しました。1ファイル200KB以下・最大80件を対象にしています。PDFやOffice文書はファイル名と構造から仮分類します。</p></div>';
+ const categories=Object.entries(groups).sort((a,b)=>b[1]-a[1]),analyzed=Object.keys(analysis).length;
+ const docs=Object.values(analysis).filter(x=>x.extracted).length,knowledge=buildKnowledge();
+ $('summary-grid').innerHTML=[['FILES',files.length,'登録ファイル'],['COMPANIES',knowledge.companies.length,'企業候補'],['DOCUMENTS',docs,'内容を抽出したファイル']].map(x=>'<article class="metric"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span>'+x[2]+'</span></article>').join('');
+ $('insights').innerHTML='<p class="insight-intro">テキスト・PDF・Word・Excelの内容を読み取り、情報カテゴリと企業候補を横断して整理しています。読み取り専用です。</p><div class="category-list">'+(categories.length?categories.map(([name,count])=>'<button class="category-item" data-category="'+esc(name)+'"><span>'+esc(name)+'</span><strong>'+count+'</strong></button>').join(''):'<p>ファイルが見つかりません。</p>')+'</div><div class="suggestion"><strong>解析対象</strong><p>テキスト・PDF・Word・Excelを最大100件、1ファイル1.5MB以下で解析。PDFは先頭30ページ、各文書は最大60,000文字まで抽出します。'+(analyzed-docs)+'件は対象外または抽出できませんでした。</p></div>';
+ const companyHtml=knowledge.companies.length?knowledge.companies.slice(0,30).map(item=>'<article class="knowledge-item"><strong>'+esc(item.name)+'</strong><small>'+[...item.categories].map(esc).join(' · ')+'</small><div>'+item.files.map(f=>'<button class="related-file" data-open-path="'+esc(f.path)+'">'+esc(f.path.split('/').pop())+'</button>').join('')+'</div></article>').join(''):'<p class="empty">企業名の候補はまだ見つかりません。</p>';
+ const section=(title,list)=>'<section class="knowledge-section"><h3>'+title+' <small>'+list.length+'</small></h3>'+(list.length?list.slice(0,20).map(f=>'<button class="knowledge-file" data-open-path="'+esc(f.path)+'"><span>'+esc(f.path.split('/').pop())+'</span><small>'+esc(f.path)+'</small></button>').join(''):'<p class="empty">該当ファイルなし</p>')+'</section>';
+ $('knowledge').innerHTML='<div class="knowledge-head"><div><div class="eyebrow">CROSS-FILE VIEW</div><h2>就活情報の横断整理</h2></div></div><section class="knowledge-section"><h3>企業候補 <small>'+knowledge.companies.length+'</small></h3>'+companyHtml+'</section>'+section('選考・面接・予定',knowledge.selections)+section('応募書類・履歴書',knowledge.docs);
 }
 async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
@@ -170,8 +166,11 @@ async function openFile(path){
    let body='<pre class="code-preview">'+esc(content)+'</pre>';
    if(markdown&&sanitizer){body='<article class="markdown-preview">'+sanitizer.sanitize(markdown.parse(content))+'</article>';}
    $('file-view').innerHTML=head+body;
-  }else if(['png','jpg','jpeg','gif','webp','zip','docx','xlsx','pdf'].includes(ext)){
-   $('file-view').innerHTML=head+'<p>この形式のプレビューには対応していません。ファイル名・サイズ・分類は確認できます。</p>';
+  }else if(isDocumentFile(f)){
+   const text=extractedText[path]||await extractDocumentText(f);extractedText[path]=text;
+   $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(text||'文書からテキストを抽出できませんでした。')+'</pre>';
+  }else if(['png','jpg','jpeg','gif','webp','zip'].includes(ext)){
+   $('file-view').innerHTML=head+'<p>このファイル形式はテキストプレビュー対象外です。</p>';
   }else $('file-view').innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
   bindClose();
  }catch(e){$('file-view').innerHTML='<p class="error">'+esc(e.message)+'</p>';}
@@ -185,6 +184,7 @@ $('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
 $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
+$('knowledge').onclick=e=>{const b=e.target.closest('[data-open-path]');if(b)openFile(b.dataset.openPath);};
 $('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
 $('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);
 $('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('切断しました。');};
