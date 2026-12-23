@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10151d"><meta name="description" content="GitHub上の就活情報を整理・管理するワークスペース。">
-<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=7">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=8">
 <title>Johu — Career Workspace</title>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="./"><span class="brand-mark">J</span><span>johu<span class="brand-dot">.</span></span></a><div class="topbar-right"><span id="account-label" class="account-label"></span><button id="logout" class="quiet" hidden>ログアウト</button></div></header>
@@ -27,8 +27,8 @@
 <div class="workspace-head"><div><button id="change-repo" class="back">← リポジトリ選択</button><div class="eyebrow">CAREER WORKSPACE</div><h1 id="repo-title">—</h1><p id="repo-meta"></p></div><div class="workspace-actions"><button id="clear-cache" class="quiet">キャッシュ削除</button><button id="rescan" class="secondary">↻ 再解析</button></div></div>
 <div class="summary-grid" id="summary-grid"></div>
 <div class="content-grid"><aside class="panel structure-panel"><div class="panel-head"><h2>ファイル構造</h2><span id="file-count" class="count"></span></div><input id="file-search" class="file-search" type="search" placeholder="ファイル名・パスを検索"><div id="tree" class="tree"></div></aside>
-<section class="panel detail-panel"><div class="panel-head"><div><div class="eyebrow">REPOSITORY INSIGHTS</div><h2 id="detail-title">解析結果</h2></div><span id="scan-state" class="state">待機中</span></div><div id="insights" class="insights"></div><div id="knowledge" class="knowledge"></div></section></div>
-<div id="file-view" class="file-modal" role="dialog" aria-modal="true" aria-label="ファイルプレビュー" hidden></div>
+<section class="panel detail-panel"><div id="file-view" class="file-preview-panel" hidden></div><div class="panel-head"><div><div class="eyebrow">REPOSITORY INSIGHTS</div><h2 id="detail-title">解析結果</h2></div><span id="scan-state" class="state">待機中</span></div><div id="insights" class="insights"></div><div id="knowledge" class="knowledge"></div></section></div>
+
 </section>
 </main>
 <footer>johu <span>·</span> GitHub-powered career workspace</footer>
