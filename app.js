@@ -2,8 +2,8 @@ import {initAuth,startOAuth,finishOAuth} from './assets/auth.js?v=1';
 import {GitHub} from './assets/github.js?v=2';
 
 const $=id=>document.getElementById(id);
-let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='';
-let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;
+let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='',selectedPath='',treeExpanded=true;
+let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;\nconst openFolders=new Set();
 const extractedText={};
 const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
 function savedValue(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
@@ -134,7 +134,7 @@ function renderRepos(){
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
- closeFile();activeCompany='';
+ closeFile();activeCompany='';selectedPath='';treeExpanded=true;
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
  saveValue(REPO_KEY,selected.full_name);
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
@@ -154,21 +154,28 @@ function buildTree(items){
  }
  return root;
 }
-function treeHtml(node,prefix=''){
+function treeHtml(node,prefix='',autoOpen=new Set(),depth=0){
  let html='';
  for(const [name,child] of Object.entries(node.dirs).sort((a,b)=>a[0].localeCompare(b[0]))){
   const path=prefix?prefix+'/'+name:name;
-  html+='<details class="tree-folder" open><summary><span class="folder-icon">▸</span>'+esc(name)+'</summary><div class="tree-children">'+treeHtml(child,path)+'</div></details>';
+  const count=countTreeFiles(child);
+  const open=autoOpen.has(path)||(treeExpanded&&depth===0);
+  html+='<details class="tree-folder" data-folder="'+esc(path)+'" '+(open?'open':'')+'><summary><span class="folder-icon">▸</span><span class="folder-name">'+esc(name)+'</span><small class="folder-count">'+count+'</small></summary><div class="tree-children">'+treeHtml(child,path,autoOpen,depth+1)+'</div></details>';
  }
  for(const f of node.files.sort((a,b)=>a.path.localeCompare(b.path))){
-  html+='<button class="file-row" data-path="'+esc(f.path)+'" title="'+esc(f.path)+'"><span class="file-icon">'+iconFor(f.path)+'</span><span>'+esc(f.path.split('/').pop())+'</span><small>'+formatSize(f.size)+'</small></button>';
+  html+='<button class="file-row'+(selectedPath===f.path?' is-selected':'')+'" data-path="'+esc(f.path)+'" title="'+esc(f.path)+'"><span class="file-icon">'+iconFor(f.path)+'</span><span>'+esc(f.path.split('/').pop())+'</span><small>'+formatSize(f.size)+'</small></button>';
  }
  return html;
 }
+function countTreeFiles(node){return node.files.length+Object.values(node.dirs).reduce((n,child)=>n+countTreeFiles(child),0);}
 function renderTree(){
- const q=fileQuery.trim().toLowerCase();
- const list=q?files.filter(f=>f.path.toLowerCase().includes(q)):files;
- $('tree').innerHTML=list.length?treeHtml(buildTree(list)):'<p class="empty">一致するファイルがありません。</p>';
+ const q=fileQuery.trim().toLowerCase(),list=q?files.filter(f=>f.path.toLowerCase().includes(q)):files;
+ const autoOpen=new Set();
+ if(q)for(const f of list){const parts=f.path.split('/');for(let i=1;i<parts.length;i++)autoOpen.add(parts.slice(0,i).join('/'));}
+ $('tree').innerHTML=list.length?treeHtml(buildTree(list),'',autoOpen):'<p class="empty">一致するファイルがありません。</p>';
+ const count=$('tree-match-count');if(count)count.textContent=q?(list.length+' 件'):(files.length+' 件');
+ const expand=$('tree-expand');if(expand)expand.disabled=!list.length;
+ const collapse=$('tree-collapse');if(collapse)collapse.disabled=!list.length;
 }
 async function analyzeContents(){
  const repo=selected.full_name;
@@ -236,7 +243,7 @@ $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){s
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
 $('repo-search').oninput=renderRepos;
-$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
+$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};\n$('tree-expand').onclick=()=>{treeExpanded=true;$('tree').querySelectorAll('details.tree-folder').forEach(d=>d.open=true);};\n$('tree-collapse').onclick=()=>{treeExpanded=false;$('tree').querySelectorAll('details.tree-folder').forEach(d=>d.open=false);};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
 $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
