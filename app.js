@@ -8,6 +8,15 @@ const extractedText={};
 const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
 function savedValue(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
 function saveValue(key,value){try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);}catch(e){setStatus('ブラウザの保存領域を利用できません。');}}
+
+const CACHE_DB='johu-analysis-cache-v1',CACHE_STORE='documents',CACHE_LIMIT=50*1024*1024,CACHE_MAX_AGE=30*24*60*60*1000;
+let cacheDbPromise;
+function openCacheDb(){if(!('indexedDB'in window))return Promise.resolve(null);if(!cacheDbPromise)cacheDbPromise=new Promise(resolve=>{const req=indexedDB.open(CACHE_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(CACHE_STORE)){const st=db.createObjectStore(CACHE_STORE,{keyPath:'key'});st.createIndex('repo','repo',{unique:false});}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null);});return cacheDbPromise;}
+async function cacheGet(repo,path,sha){const db=await openCacheDb();if(!db)return null;return new Promise(resolve=>{const req=db.transaction(CACHE_STORE,'readonly').objectStore(CACHE_STORE).get(repo+'|'+path);req.onsuccess=()=>{const x=req.result;if(!x||x.sha!==sha||Date.now()-x.updatedAt>CACHE_MAX_AGE)return resolve(null);const tx=db.transaction(CACHE_STORE,'readwrite');x.usedAt=Date.now();tx.objectStore(CACHE_STORE).put(x);resolve(x);};req.onerror=()=>resolve(null);});}
+async function cachePut(repo,path,sha,text,category){const db=await openCacheDb();if(!db)return;const x={key:repo+'|'+path,repo,path,sha,text,category,bytes=new Blob([text]).size,updatedAt:Date.now(),usedAt:Date.now()};await new Promise(resolve=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put(x);tx.oncomplete=resolve;tx.onerror=resolve;});await cachePrune(db,repo);}
+async function cachePrune(db,repo){const all=await new Promise(resolve=>{const r=db.transaction(CACHE_STORE,'readonly').objectStore(CACHE_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>resolve([]);});let total=all.reduce((n,x)=>n+(x.bytes||0),0);const remove=all.filter(x=>Date.now()-x.updatedAt>CACHE_MAX_AGE).map(x=>x.key);for(const x of all.filter(x=>x.repo===repo).sort((a,b)=>a.usedAt-b.usedAt)){if(total<=CACHE_LIMIT)break;if(!remove.includes(x.key)){remove.push(x.key);total-=x.bytes||0;}}if(remove.length)await new Promise(resolve=>{const tx=db.transaction(CACHE_STORE,'readwrite'),st=tx.objectStore(CACHE_STORE);remove.forEach(k=>st.delete(k));tx.oncomplete=resolve;tx.onerror=resolve;});}
+async function cacheSyncRepo(repo,live){const db=await openCacheDb();if(!db)return;const all=await new Promise(resolve=>{const r=db.transaction(CACHE_STORE,'readonly').objectStore(CACHE_STORE).getAll();r.onsuccess=()=>resolve((r.result||[]).filter(x=>x.repo===repo));r.onerror=()=>resolve([]);});const set=new Set(live),stale=all.filter(x=>!set.has(x.path));if(stale.length)await new Promise(resolve=>{const tx=db.transaction(CACHE_STORE,'readwrite'),st=tx.objectStore(CACHE_STORE);stale.forEach(x=>st.delete(x.key));tx.oncomplete=resolve;tx.onerror=resolve;});}
+async function cacheClear(){const db=await openCacheDb();if(!db)return false;return new Promise(resolve=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).clear();tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);});}
 try {
   const [m,d]=await Promise.all([
     import('https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.esm.js'),
@@ -132,7 +141,7 @@ async function openRepo(name){
  $('tree').innerHTML='<div class="loading">ファイル構造を読み込んでいます…</div>';$('insights').innerHTML='<div class="loading">解析中…</div>';$('summary-grid').innerHTML='';
  $('file-view').hidden=true;
  try{
-  const result=await gh.tree(selected);files=result.tree;analysis={};
+  const result=await gh.tree(selected);files=result.tree;analysis={};await cacheSyncRepo(selected.full_name,files.filter(f=>isTextFile(f)||isDocumentFile(f)).map(f=>f.path));
   $('file-count').textContent=files.length+' files';
   renderTree();await analyzeContents();renderInsights();
  }catch(e){$('tree').innerHTML='<p class="error">'+esc(e.message)+'</p>';$('insights').innerHTML='<p class="error">'+esc(e.message)+'</p>';}
@@ -165,9 +174,9 @@ async function analyzeContents(){
  const candidates=files.filter(f=>(isTextFile(f)||isDocumentFile(f))&&(f.size||0)<=1500000).sort((a,b)=>{const score=f=>(/企業|会社|選考|面接|応募|es|履歴書|resume|schedule|予定|task|todo/i.test(f.path)?10:0)+(isDocumentFile(f)?3:0);return score(b)-score(a);}).slice(0,100);
  const queue=[...candidates];let done=0,failed=0;
  $('scan-state').textContent='内容を解析中 0/'+candidates.length;
- async function worker(){while(queue.length){const f=queue.shift();if(!f)break;try{const content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);extractedText[f.path]=content;analysis[f.path]={category:categorize(f.path,content),extracted:true,kind:extension(f.path)};}catch(e){failed++;analysis[f.path]={category:categorize(f.path),error:true,kind:extension(f.path)};}done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
+ async function worker(){while(queue.length){const f=queue.shift();if(!f)break;try{const cached=await cacheGet(repo,f.path,f.sha);let content;if(cached){content=cached.text;analysis[f.path]={category:cached.category,extracted:true,kind:extension(f.path),cached:true};}else{content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);const category=categorize(f.path,content);await cachePut(repo,f.path,f.sha,content,category);analysis[f.path]={category,extracted:true,kind:extension(f.path),cached:false};}extractedText[f.path]=content;}catch(e){failed++;analysis[f.path]={category:categorize(f.path),error:true,kind:extension(f.path)};}done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
  await Promise.all(Array.from({length:Math.min(3,candidates.length)},worker));
- $('scan-state').textContent='解析済み '+(done-failed)+' / '+done+(failed?' · '+failed+'件は読取不可':'');
+ const cachedCount=Object.values(analysis).filter(x=>x.cached).length;$('scan-state').textContent='解析済み '+(done-failed)+' / '+done+' · キャッシュ '+cachedCount+'件利用'+(failed?' · '+failed+'件は読取不可':'');
 }
 function renderCompanyDetail(knowledge){
  const item=knowledge.companies.find(x=>x.name===activeCompany);
@@ -218,7 +227,7 @@ $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo
 $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
 $('knowledge').onclick=e=>{const c=e.target.closest('[data-company]');if(c){activeCompany=c.dataset.company;renderInsights();return;}if(e.target.closest('[data-close-company]')){activeCompany='';renderInsights();return;}const b=e.target.closest('[data-open-path]');if(b)openFile(b.dataset.openPath);};
 $('insights').onclick=e=>{const category=e.target.closest('[data-category]');if(category){fileQuery='';$('file-search').value='';const name=category.dataset.category;const matches=files.filter(f=>(analysis[f.path]?.category||categorize(f.path))===name);$('tree').innerHTML=treeHtml(buildTree(matches));}};
-$('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);
+$('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);$('clear-cache').onclick=async()=>{if(!confirm('このブラウザに保存された解析キャッシュをすべて削除しますか？'))return;const ok=await cacheClear();setStatus(ok?'解析キャッシュを削除しました。':'キャッシュを削除できませんでした。');if(selected)await openRepo(selected.full_name);};
 $('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];saveValue(TOKEN_KEY,'');$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('ログアウトしました。前回のリポジトリ選択は保存されています。');};
 try{
  await initAuth();const auth=await finishOAuth();
