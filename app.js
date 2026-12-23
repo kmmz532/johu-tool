@@ -107,7 +107,7 @@ async function loadRepos(){repos=await gh.repos();renderRepos();show('picker');s
 function renderRepos(){
  const q=$('repo-search').value.trim().toLowerCase();
  const list=repos.filter(r=>(currentFilter==='all'||(currentFilter==='private'?r.private:!r.private))&&(!q||(r.full_name+' '+(r.description||'')).toLowerCase().includes(q)));
- $('repo-list').innerHTML=list.map(r=>'<button class="repo-card" data-repo="'+esc(r.full_name)+'"><span class="repo-icon">⌘</span><span class="repo-main"><strong>'+esc(r.name)+'</strong><small>'+esc(r.owner.login)+' · '+esc(r.description||'説明なし')+'</small></span><span class="visibility '+(r.private?'private':'public')+'">'+(r.private?'PRIVATE':'PUBLIC')+'</span><span class="repo-arrow">→</span></button>').join('');
+ $('repo-list').innerHTML=list.map(r=>'<button class="repo-card" data-repo="'+esc(r.full_name)+'"><span class="repo-icon">⌘</span><span class="repo-main"><strong>'+esc(r.name)+'</strong><small>'+esc(r.owner.login)+' · '+esc(r.description||'説明なし')+'</small></span><span class="visibility '+(r.private?'private':'public')+'">'+(r.private?'PRIVATE':'PUBLIC')+'</span>'+(r.full_name===savedValue(REPO_KEY)?'<span class="repo-remembered">前回選択</span>':'')+'<span class="repo-arrow">→</span></button>').join('');
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
