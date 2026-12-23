@@ -3,7 +3,8 @@ import {GitHub} from './assets/github.js?v=2';
 
 const $=id=>document.getElementById(id);
 let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='',selectedPath='';
-let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;\nconst openFolders=new Set();
+let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;
+const openFolders=new Set();
 const extractedText={};
 const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
 function savedValue(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
@@ -168,6 +169,22 @@ function treeHtml(node,prefix='',autoOpen=new Set(),depth=0){
  return html;
 }
 function countTreeFiles(node){return node.files.length+Object.values(node.dirs).reduce((n,child)=>n+countTreeFiles(child),0);}
+function searchSnippet(text,index,term){
+ const start=Math.max(0,index-85),end=Math.min(text.length,index+term.length+115);
+ return (start?'…':'')+text.slice(start,end).replace(/\s+/g,' ').trim()+(end<text.length?'…':'');
+}
+function renderContentSearch(query){
+ const host=$('content-search-results'),q=query.trim().toLocaleLowerCase('ja');
+ if(!q){host.hidden=true;host.innerHTML='';return;}
+ const hits=[];
+ for(const f of files){
+  const content=extractedText[f.path];if(!content)continue;
+  const lower=content.toLocaleLowerCase('ja');let from=0,count=0;
+  while((from=lower.indexOf(q,from))!==-1&&count<3){hits.push({file:f,index:from,snippet:searchSnippet(content,from,q)});from+=Math.max(1,q.length);count++;}
+ }
+ host.hidden=false;
+ host.innerHTML='<div class="content-search-head"><strong>本文検索の結果</strong><span>'+hits.length+' 件'+(hits.length>=100?'以上':'')+'</span></div>'+(hits.length?hits.slice(0,100).map((hit,i)=>'<button class="content-hit" data-content-path="'+esc(hit.file.path)+'" data-hit-index="'+hit.index+'"><strong>'+esc(hit.file.path)+'</strong><span>'+esc(hit.snippet)+'</span></button>').join(''):'<p class="empty">'+(Object.keys(extractedText).length?'一致する内容がありません。':'文書の解析が完了すると検索できます。')+'</p>')+'<p class="content-search-note">解析済み '+Object.keys(extractedText).length+' ファイルが対象です。現在の解析上限は100ファイルです。</p>';
+}
 function renderTree(){
  const q=fileQuery.trim().toLowerCase(),list=q?files.filter(f=>f.path.toLowerCase().includes(q)):files;
  const autoOpen=new Set();
@@ -206,11 +223,11 @@ async function openFile(path){
  const f=files.find(x=>x.path===path);if(!f)return;
  selectedPath=path;
  $('tree').querySelectorAll('.file-row').forEach(x=>x.classList.toggle('is-selected',x.dataset.path===path));
- const view=$('file-view');view.hidden=false;view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p class="loading">読み込み中…</p>';
+ const view=$('file-view');view.hidden=false;const crumbs=path.split('/').map((part,i)=>'<span class="crumb'+(i===path.split('/').length-1?' current':'')+'">'+esc(part)+'</span>').join('<span class="crumb-sep">/</span>');const head='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><nav class="file-breadcrumb" aria-label="ファイルの場所">'+crumbs+'</nav><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div>';view.innerHTML=head+'<p class="loading">読み込み中…</p>';
  view.scrollIntoView({behavior:'smooth',block:'start'});
  try{
-  if((f.size||0)>1500000){view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
-  const ext=extension(path),head='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div>';
+  if((f.size||0)>1500000){view.innerHTML=head+'<p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
+  const ext=extension(path);
   if(isDocumentFile(f)){
    const text=extractedText[path]||await extractDocumentText(f);extractedText[path]=text;
    view.innerHTML=head+'<pre class="code-preview">'+esc(text||'文書からテキストを抽出できませんでした。')+'</pre>';
@@ -230,7 +247,7 @@ async function openFile(path){
    }else view.innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
   }
   bindClose();
- }catch(e){view.innerHTML='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div><p class="error">'+esc(e.message)+'</p>';bindClose();}
+ }catch(e){view.innerHTML=head+'<p class="error">'+esc(e.message)+'</p>';bindClose();}
 }
 function closeFile(){
  const view=$('file-view'),url=view.dataset.objectUrl;
@@ -243,7 +260,10 @@ $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){s
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
 $('repo-search').oninput=renderRepos;
-$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};\n$('tree-expand').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=true;openFolders.add(d.dataset.folder);});};\n$('tree-collapse').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=false;openFolders.delete(d.dataset.folder);});};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
+$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
+$('content-search').oninput=e=>renderContentSearch(e.target.value);
+$('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath);};
+$('tree-expand').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=true;openFolders.add(d.dataset.folder);});};\n$('tree-collapse').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=false;openFolders.delete(d.dataset.folder);});};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
 $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
