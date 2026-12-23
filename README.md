@@ -1,17 +1,18 @@
-# low-latte
+# Johu
 
-ライブラリ・標準APIを活用し、自作コードを最小限にするプロダクト開発実験。
+GitHubをバックエンドにした、個人向けの就活情報ワークスペースです。
 
-## Database Studio
+## 使い方
 
-SQLiteデータベースをブラウザ内で作成・操作するローカルファーストのツール。SQL実行、テーブル閲覧、複数DB管理、SQLiteファイルのインポート・エクスポートに対応する。SQLとDBファイルは外部送信しない。永続化はIndexedDB。SQLiteエンジンはsql.js (WASM) を固定版CDNから取得する。
+1. 公開URLから開き、GitHub OAuthまたはPersonal Access Tokenで接続します。
+2. GitHubのリポジトリ一覧から管理対象を自分で選びます。
+3. ファイル構造を読み込み、ファイル名から就活情報を仮分類します。
+4. 左のファイル一覧から内容を確認します。
 
-ビルド不要。ルートで静的HTTPサーバーを起動する。
+リポジトリ名はアプリのソースコードに固定していません。選択したリポジトリの内容は読み取りのみで、現時点ではファイルの追加・編集・削除やコミットを行いません。
 
-```sh
-python3 -m http.server 8765 --bind 127.0.0.1
-```
+## 開発
 
-http://127.0.0.1:8765/ を開く。テストは次の手順で実行する。\n\n```sh\nnpm install --no-save --package-lock=false @playwright/test@1.58.2\nnpx playwright install chromium\nnpx playwright test tests/database-studio.spec.cjs --workers=1\n```
+静的ホスティングで動作します。ビルド工程はありません。OAuthは `config.js` の公開Client ID / Worker URLを設定するか、共有OAuth設定を利用します。Client Secretやアクセストークンをソースコードに含めないでください。
 
-[開発資料](docs/README.md) · [仕様](docs/product.md) · [AI向け指示](AGENTS.md)
+Personal Access Tokenはブラウザのメモリ内だけで使用し、永続化しません。Privateリポジトリを読むには `repo` 権限が必要です。
