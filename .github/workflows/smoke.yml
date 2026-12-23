@@ -1,0 +1,63 @@
+name: Build, test and deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare static site
+        run: |
+          mkdir -p _site/assets
+          cp index.html app.js database-worker.js mariadb-engine-worker.js _site/
+          cp assets/style.css assets/favicon.svg assets/icon-192.png assets/icon-512.png _site/assets/
+          cp manifest.webmanifest sw.js _site/
+          mkdir -p _site/experiments/pglite
+          cp experiments/pglite/* _site/experiments/pglite/
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npx playwright install chromium
+      - name: Browser tests
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory _site &
+          npx playwright test tests/database-studio.spec.cjs tests/pglite.spec.cjs tests/mariadb.spec.cjs --workers=1 --reporter=list --trace retain-on-failure
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-studio-browser-tests
+          path: test-results/
+          if-no-files-found: ignore
+      - name: Upload site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ACTIONS_ENABLED == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ACTIONS_ENABLED == 'true'
+    needs: smoke
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4
