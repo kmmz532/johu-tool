@@ -2,7 +2,7 @@ import {initAuth,startOAuth,finishOAuth} from './assets/auth.js?v=1';
 import {GitHub} from './assets/github.js?v=2';
 
 const $=id=>document.getElementById(id);
-let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='',selectedPath='',treeExpanded=true;
+let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='',selectedPath='';
 let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;\nconst openFolders=new Set();
 const extractedText={};
 const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
@@ -134,14 +134,14 @@ function renderRepos(){
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
- closeFile();activeCompany='';selectedPath='';treeExpanded=true;
+ closeFile();activeCompany='';selectedPath='';openFolders.clear();
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
  saveValue(REPO_KEY,selected.full_name);
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
  $('tree').innerHTML='<div class="loading">ファイル構造を読み込んでいます…</div>';$('insights').innerHTML='<div class="loading">解析中…</div>';$('summary-grid').innerHTML='';
  $('file-view').hidden=true;
  try{
-  const result=await gh.tree(selected);files=result.tree;analysis={};await cacheSyncRepo(selected.full_name,files.filter(f=>isTextFile(f)||isDocumentFile(f)).map(f=>f.path));
+  const result=await gh.tree(selected);files=result.tree;analysis={};openFolders.clear();files.forEach(f=>{const p=f.path.split('/');if(p.length>1)openFolders.add(p[0]);});await cacheSyncRepo(selected.full_name,files.filter(f=>isTextFile(f)||isDocumentFile(f)).map(f=>f.path));
   $('file-count').textContent=files.length+' files';
   renderTree();await analyzeContents();renderInsights();
  }catch(e){$('tree').innerHTML='<p class="error">'+esc(e.message)+'</p>';$('insights').innerHTML='<p class="error">'+esc(e.message)+'</p>';}
@@ -159,7 +159,7 @@ function treeHtml(node,prefix='',autoOpen=new Set(),depth=0){
  for(const [name,child] of Object.entries(node.dirs).sort((a,b)=>a[0].localeCompare(b[0]))){
   const path=prefix?prefix+'/'+name:name;
   const count=countTreeFiles(child);
-  const open=autoOpen.has(path)||(treeExpanded&&depth===0);
+  const open=autoOpen.has(path)||openFolders.has(path);
   html+='<details class="tree-folder" data-folder="'+esc(path)+'" '+(open?'open':'')+'><summary><span class="folder-icon">▸</span><span class="folder-name">'+esc(name)+'</span><small class="folder-count">'+count+'</small></summary><div class="tree-children">'+treeHtml(child,path,autoOpen,depth+1)+'</div></details>';
  }
  for(const f of node.files.sort((a,b)=>a.path.localeCompare(b.path))){
@@ -243,7 +243,7 @@ $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){s
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
 $('repo-search').oninput=renderRepos;
-$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};\n$('tree-expand').onclick=()=>{treeExpanded=true;$('tree').querySelectorAll('details.tree-folder').forEach(d=>d.open=true);};\n$('tree-collapse').onclick=()=>{treeExpanded=false;$('tree').querySelectorAll('details.tree-folder').forEach(d=>d.open=false);};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
+$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};\n$('tree-expand').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=true;openFolders.add(d.dataset.folder);});};\n$('tree-collapse').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=false;openFolders.delete(d.dataset.folder);});};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
 $('tree').onclick=e=>{const b=e.target.closest('[data-path]');if(b)openFile(b.dataset.path);};
