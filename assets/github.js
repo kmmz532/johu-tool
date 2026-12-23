@@ -17,6 +17,12 @@ export class GitHub {
     if(result.truncated) throw Error('ファイル数が多いためGit Treeが省略されました。フォルダ単位で再解析する必要があります。');
     return {branch:branch.name,sha:branch.commit.sha,tree:result.tree.filter(x=>x.type==='blob').map(x=>({path:x.path,sha:x.sha,size:x.size}))};
   }
+  async blobBytes(repo,sha){
+    const data=await this.request('/repos/'+repo.full_name+'/git/blobs/'+sha);
+    if(data.encoding!=='base64')throw Error('未対応のバイナリ形式です');
+    const binary=atob(data.content.replace(/\s/g,''));
+    return Uint8Array.from(binary,c=>c.charCodeAt(0));
+  }
   async file(repo,path,sha){
     const data=await this.request('/repos/'+repo.full_name+'/git/blobs/'+sha);
     if(data.encoding!=='base64')throw Error('未対応のファイル形式です');
