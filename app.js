@@ -3,7 +3,7 @@ import {GitHub} from './assets/github.js?v=2';
 
 const $=id=>document.getElementById(id);
 let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={},activeCompany='',selectedPath='';
-let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;
+let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null,activeMatchIndex=0;
 const openFolders=new Set();
 const extractedText={};
 const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
@@ -239,7 +239,7 @@ async function openFile(path,searchHit=null){
  const f=files.find(x=>x.path===path);if(!f)return;
  selectedPath=path;
  $('tree').querySelectorAll('.file-row').forEach(x=>x.classList.toggle('is-selected',x.dataset.path===path));
- const view=$('file-view');view.hidden=false;let crumbPath='';const parts=path.split('/');const crumbs=parts.map((part,i)=>{crumbPath=crumbPath?crumbPath+'/'+part:part;return i===parts.length-1?'<span class="crumb current">'+esc(part)+'</span>':'<button class="crumb crumb-link" data-folder-path="'+esc(crumbPath)+'">'+esc(part)+'</button>';}).join('<span class="crumb-sep">/</span>');const head='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><nav class="file-breadcrumb" aria-label="ファイルの場所">'+crumbs+'</nav><strong>'+esc(path)+'</strong></div><button id="close-file" class="quiet">閉じる</button></div>';view.innerHTML=head+'<p class="loading">読み込み中…</p>';
+ const view=$('file-view');view.hidden=false;let crumbPath='';const parts=path.split('/');const crumbs=parts.map((part,i)=>{crumbPath=crumbPath?crumbPath+'/'+part:part;return i===parts.length-1?'<span class="crumb current">'+esc(part)+'</span>':'<button class="crumb crumb-link" data-folder-path="'+esc(crumbPath)+'">'+esc(part)+'</button>';}).join('<span class="crumb-sep">/</span>');const head='<div class="file-view-head"><div class="file-view-title"><span class="eyebrow">FILE PREVIEW</span><nav class="file-breadcrumb" aria-label="ファイルの場所">'+crumbs+'</nav><strong>'+esc(path)+'</strong></div><div class="file-view-actions">'+(searchHit?'<div class="match-nav"><button id="match-prev" class="tree-tool" aria-label="前の一致箇所">↑</button><span id="match-count" class="match-count">検索中</span><button id="match-next" class="tree-tool" aria-label="次の一致箇所">↓</button></div>':'')+'<button id="close-file" class="quiet">閉じる</button></div></div>';view.innerHTML=head+'<p class="loading">読み込み中…</p>';
  view.scrollIntoView({behavior:'smooth',block:'start'});
  try{
   if((f.size||0)>1500000){view.innerHTML=head+'<p>1.5MBを超えるファイルのプレビューは省略しました。</p>';bindClose();return;}
@@ -265,16 +265,18 @@ async function openFile(path,searchHit=null){
    }else view.innerHTML=head+'<pre class="code-preview">'+(searchHit?highlightTextHtml(content,searchHit.query):esc(content))+'</pre>';
   }
   bindClose();
-  if(searchHit){const mark=view.querySelector('.search-highlight');if(mark)mark.scrollIntoView({behavior:'smooth',block:'center'});}
+  if(searchHit){activeMatchIndex=0;updateMatchNavigation(true);}
  }catch(e){view.innerHTML=head+'<p class="error">'+esc(e.message)+'</p>';bindClose();}
 }
+function updateMatchNavigation(scroll=false){const view=$('file-view'),marks=[...view.querySelectorAll('.search-highlight')];if(!marks.length)return;activeMatchIndex=(activeMatchIndex+marks.length)%marks.length;marks.forEach((m,i)=>m.classList.toggle('search-highlight-active',i===activeMatchIndex));const count=$('match-count');if(count)count.textContent=(activeMatchIndex+1)+' / '+marks.length;if(scroll)marks[activeMatchIndex].scrollIntoView({behavior:'smooth',block:'center'});}
+function moveMatch(delta){const marks=$('file-view').querySelectorAll('.search-highlight');if(!marks.length)return;activeMatchIndex=(activeMatchIndex+delta+marks.length)%marks.length;updateMatchNavigation(true);}
 function closeFile(){
  const view=$('file-view'),url=view.dataset.objectUrl;
  if(url)URL.revokeObjectURL(url);
  delete view.dataset.objectUrl;view.hidden=true;view.innerHTML='';
  document.querySelectorAll('.file-row.is-selected').forEach(x=>x.classList.remove('is-selected'));
 }
-function bindClose(){const b=$('close-file');if(b)b.onclick=closeFile;}
+function bindClose(){const b=$('close-file');if(b)b.onclick=closeFile;const prev=$('match-prev'),next=$('match-next');if(prev)prev.onclick=()=>moveMatch(-1);if(next)next.onclick=()=>moveMatch(1);}
 $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){setStatus(e.message);}};
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
@@ -282,6 +284,7 @@ $('repo-search').oninput=renderRepos;
 $('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
 $('content-search').oninput=e=>renderContentSearch(e.target.value);
 $('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath,{query:$('content-search').value,index:Number(hit.dataset.hitIndex)||0});};
+$('file-view').addEventListener('keydown',e=>{if(e.key==='F3'){e.preventDefault();moveMatch(e.shiftKey?-1:1);}});
 $('tree-expand').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=true;openFolders.add(d.dataset.folder);});};\n$('tree-collapse').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=false;openFolders.delete(d.dataset.folder);});};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
