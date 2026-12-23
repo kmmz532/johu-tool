@@ -173,6 +173,22 @@ function searchSnippet(text,index,term){
  const start=Math.max(0,index-85),end=Math.min(text.length,index+term.length+115);
  return (start?'…':'')+text.slice(start,end).replace(/\s+/g,' ').trim()+(end<text.length?'…':'');
 }
+function highlightTextHtml(text,query){
+ if(!query)return esc(text);
+ const lower=text.toLocaleLowerCase('ja'),needle=query.toLocaleLowerCase('ja');let out='',at=0,index;
+ while((index=lower.indexOf(needle,at))!==-1){out+=esc(text.slice(at,index))+'<mark class="search-highlight">'+esc(text.slice(index,index+query.length))+'</mark>';at=index+query.length;}
+ return out+esc(text.slice(at));
+}
+function highlightRenderedContent(root,query){
+ if(!query)return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ const nodes=[];while(walker.nextNode())if(walker.currentNode.nodeValue.toLocaleLowerCase('ja').includes(query.toLocaleLowerCase('ja')))nodes.push(walker.currentNode);
+ for(const node of nodes){
+  const text=node.nodeValue,lower=text.toLocaleLowerCase('ja'),needle=query.toLocaleLowerCase('ja'),fragment=document.createDocumentFragment();let at=0,index;
+  while((index=lower.indexOf(needle,at))!==-1){fragment.append(document.createTextNode(text.slice(at,index)));const mark=document.createElement('mark');mark.className='search-highlight';mark.textContent=text.slice(index,index+query.length);fragment.append(mark);at=index+query.length;}
+  fragment.append(document.createTextNode(text.slice(at)));node.parentNode.replaceChild(fragment,node);
+ }
+}
 function renderContentSearch(query){
  const host=$('content-search-results'),q=query.trim().toLocaleLowerCase('ja');
  if(!q){host.hidden=true;host.innerHTML='';return;}
@@ -219,7 +235,7 @@ function renderInsights(){
  const section=(title,list)=>'<section class="knowledge-section"><h3>'+title+' <small>'+list.length+'</small></h3>'+(list.length?list.slice(0,20).map(f=>'<button class="knowledge-file" data-open-path="'+esc(f.path)+'"><span>'+esc(f.path.split('/').pop())+'</span><small>'+esc(f.path)+'</small></button>').join(''):'<p class="empty">該当ファイルなし</p>')+'</section>';
  $('knowledge').innerHTML='<div class="knowledge-head"><div><div class="eyebrow">CROSS-FILE VIEW</div><h2>就活情報の横断整理</h2></div></div>'+renderCompanyDetail(knowledge)+'<section class="knowledge-section"><h3>企業候補 <small>'+knowledge.companies.length+'</small></h3>'+companyHtml+'</section>'+section('選考・面接・予定',knowledge.selections)+section('応募書類・履歴書',knowledge.docs)+section('日付が見つかったファイル',knowledge.dates.map(x=>x.file));
 }
-async function openFile(path){
+async function openFile(path,searchHit=null){
  const f=files.find(x=>x.path===path);if(!f)return;
  selectedPath=path;
  $('tree').querySelectorAll('.file-row').forEach(x=>x.classList.toggle('is-selected',x.dataset.path===path));
@@ -230,7 +246,7 @@ async function openFile(path){
   const ext=extension(path);
   if(isDocumentFile(f)){
    const text=extractedText[path]||await extractDocumentText(f);extractedText[path]=text;
-   view.innerHTML=head+'<pre class="code-preview">'+esc(text||'文書からテキストを抽出できませんでした。')+'</pre>';
+   view.innerHTML=head+'<pre class="code-preview">'+(searchHit?highlightTextHtml(text,searchHit.query):esc(text||'文書からテキストを抽出できませんでした。'))+'</pre>';
   }else if(['png','jpg','jpeg','gif','webp'].includes(ext)){
    const bytes=await gh.blobBytes(selected,f.sha),blob=new Blob([bytes]),url=URL.createObjectURL(blob);
    view.innerHTML=head+'<div class="image-preview"><img src="'+url+'" alt="'+esc(path)+'"></div>';
@@ -244,7 +260,9 @@ async function openFile(path){
     let body='<pre class="code-preview">'+esc(content)+'</pre>';
     if(markdown&&sanitizer)body='<article class="markdown-preview">'+sanitizer.sanitize(markdown.parse(content))+'</article>';
     view.innerHTML=head+body;
-   }else view.innerHTML=head+'<pre class="code-preview">'+esc(content)+'</pre>';
+    if(searchHit&&markdown&&sanitizer)highlightRenderedContent(view.querySelector('.markdown-preview'),searchHit.query);
+    else if(searchHit){const pre=view.querySelector('.code-preview');if(pre)pre.innerHTML=highlightTextHtml(content,searchHit.query);}
+   }else view.innerHTML=head+'<pre class="code-preview">'+(searchHit?highlightTextHtml(content,searchHit.query):esc(content))+'</pre>';
   }
   bindClose();
  }catch(e){view.innerHTML=head+'<p class="error">'+esc(e.message)+'</p>';bindClose();}
@@ -262,7 +280,7 @@ $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.messa
 $('repo-search').oninput=renderRepos;
 $('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
 $('content-search').oninput=e=>renderContentSearch(e.target.value);
-$('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath);};
+$('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath,{query:$('content-search').value,index:Number(hit.dataset.hitIndex)||0});};
 $('tree-expand').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=true;openFolders.add(d.dataset.folder);});};\n$('tree-collapse').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=false;openFolders.delete(d.dataset.folder);});};\n$('tree').addEventListener('toggle',e=>{const d=e.target;if(!d.matches('details.tree-folder'))return;const path=d.dataset.folder;if(d.open)openFolders.add(path);else openFolders.delete(path);},{capture:true});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderRepos();});
 $('repo-list').onclick=e=>{const b=e.target.closest('[data-repo]');if(b)openRepo(b.dataset.repo);};
