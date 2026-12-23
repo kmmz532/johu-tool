@@ -58,7 +58,7 @@ function categorize(path,content=''){
  for(const [name,re] of rules)if(re.test(p))return name;
  return 'その他';
 }
-function isDocumentFile(f){return /\.(pdf|docx|xlsx|xls|csv)$/i.test(f.path);}
+function isDocumentFile(f){const p=f.path.toLowerCase(),parts=p.split('/');if(parts.some(x=>x==='.env'||x.startsWith('.env.')||x.includes('secret')||x.includes('credential')||x.startsWith('id_rsa')||x.startsWith('id_ed25519')))return false;return /\.(pdf|docx|xlsx|xls|csv)$/i.test(f.path);}
 async function extractDocumentText(f){
  const ext=extension(f.path),bytes=await gh.blobBytes(selected,f.sha);
  if(ext==='pdf'){
@@ -148,7 +148,7 @@ function renderTree(){
  $('tree').innerHTML=list.length?treeHtml(buildTree(list)):'<p class="empty">一致するファイルがありません。</p>';
 }
 async function analyzeContents(){
- const candidates=files.filter(f=>(isTextFile(f)||isDocumentFile(f))&&(f.size||0)<=1500000).slice(0,100);
+ const candidates=files.filter(f=>(isTextFile(f)||isDocumentFile(f))&&(f.size||0)<=1500000).sort((a,b)=>{const score=f=>(/企業|会社|選考|面接|応募|es|履歴書|resume|schedule|予定|task|todo/i.test(f.path)?10:0)+(isDocumentFile(f)?3:0);return score(b)-score(a);}).slice(0,100);
  const queue=[...candidates];let done=0,failed=0;
  $('scan-state').textContent='内容を解析中 0/'+candidates.length;
  async function worker(){while(queue.length){const f=queue.shift();if(!f)break;try{const content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);extractedText[f.path]=content;analysis[f.path]={category:categorize(f.path,content),extracted:true,kind:extension(f.path)};}catch(e){failed++;analysis[f.path]={category:categorize(f.path),error:true,kind:extension(f.path)};}done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
