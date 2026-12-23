@@ -108,6 +108,7 @@ function renderRepos(){
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
+ activeCompany='';
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
  $('tree').innerHTML='<div class="loading">ファイル構造を読み込んでいます…</div>';$('insights').innerHTML='<div class="loading">解析中…</div>';$('summary-grid').innerHTML='';
