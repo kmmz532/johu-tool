@@ -3,7 +3,7 @@ import {GitHub} from './assets/github.js?v=2';
 
 const $=id=>document.getElementById(id);
 let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',analysis={};
-let markdown=null,sanitizer=null,pdfjs=null,mammoth=null,xlsx=null;
+let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null;
 const extractedText={};
 try {
   const [m,d]=await Promise.all([
@@ -12,29 +12,8 @@ try {
   ]);
   markdown=m.marked; sanitizer=d.default;
   markdown.setOptions({gfm:true,breaks:true});
-  const modules=await Promise.allSettled([
-    import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'),
-    import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm'),
-    import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs')
-  ]);
-  if(modules[0].status==='fulfilled'){
-    pdfjs=modules[0].value;
-    pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
-  }
-  if(modules[1].status==='fulfilled')mammoth=modules[1].value.default||modules[1].value;
-  if(modules[2].status==='fulfilled')xlsx=modules[2].value.default||modules[2].value;
-} catch(e) { console.warn('Markdown preview libraries unavailable; using plain text.',e); }
 
-if(!pdfjs||!mammoth||!xlsx){
- const modules=await Promise.allSettled([
-  import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'),
-  import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm'),
-  import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs')
- ]);
- if(!pdfjs&&modules[0].status==='fulfilled'){pdfjs=modules[0].value;pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';}
- if(!mammoth&&modules[1].status==='fulfilled')mammoth=modules[1].value.default||modules[1].value.mammoth||modules[1].value;
- if(!xlsx&&modules[2].status==='fulfilled')xlsx=modules[2].value.default||modules[2].value;
-}
+} catch(e) { console.warn('Markdown preview libraries unavailable; using plain text.',e); }
 
 const setStatus=s=>$('status').textContent=s;
 function show(id){for(const name of ['welcome','picker','workspace'])$(name).hidden=name!==id;}
@@ -58,11 +37,23 @@ function categorize(path,content=''){
  for(const [name,re] of rules)if(re.test(p))return name;
  return 'その他';
 }
+async function loadPdfjs(){
+ if(!pdfjsPromise)pdfjsPromise=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').then(m=>{const lib=m.default||m;lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';return lib;});
+ return pdfjsPromise;
+}
+async function loadMammoth(){
+ if(!mammothPromise)mammothPromise=import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm').then(m=>m.default||m.mammoth||m);
+ return mammothPromise;
+}
+async function loadXlsx(){
+ if(!xlsxPromise)xlsxPromise=import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs').then(m=>m.default||m);
+ return xlsxPromise;
+}
 function isDocumentFile(f){const p=f.path.toLowerCase(),parts=p.split('/');if(parts.some(x=>x==='.env'||x.startsWith('.env.')||x.includes('secret')||x.includes('credential')||x.startsWith('id_rsa')||x.startsWith('id_ed25519')))return false;return /\.(pdf|docx|xlsx|xls|csv)$/i.test(f.path);}
 async function extractDocumentText(f){
  const ext=extension(f.path),bytes=await gh.blobBytes(selected,f.sha);
  if(ext==='pdf'){
-  if(!pdfjs)throw Error('PDF解析ライブラリを読み込めませんでした');
+  const pdfjs=await loadPdfjs();
   const doc=await pdfjs.getDocument({data:bytes}).promise;let text='';
   for(let n=1;n<=Math.min(doc.numPages,30);n++){
    const page=await doc.getPage(n),data=await page.getTextContent();
@@ -71,13 +62,13 @@ async function extractDocumentText(f){
   return text.slice(0,60000);
  }
  if(ext==='docx'){
-  if(!mammoth)throw Error('Word解析ライブラリを読み込めませんでした');
+  const mammoth=await loadMammoth();
   const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
   const result=await mammoth.extractRawText({arrayBuffer:buffer});
   return (result.value||'').slice(0,60000);
  }
  if(ext==='xlsx'||ext==='xls'||ext==='csv'){
-  if(!xlsx)throw Error('Excel解析ライブラリを読み込めませんでした');
+  const xlsx=await loadXlsx();
   const book=xlsx.read(bytes,{type:'array',cellDates:true});
   return book.SheetNames.slice(0,12).map(name=>'【シート: '+name+'】\n'+xlsx.utils.sheet_to_csv(book.Sheets[name])).join('\n').slice(0,60000);
  }
