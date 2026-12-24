@@ -274,7 +274,7 @@ async function loadCompanyNotes(){
  try{
   const data=await gh.request('/repos/'+selected.full_name+'/contents/'+COMPANY_NOTES_PATH+'?ref='+encodeURIComponent(selected.default_branch||'main'));
   if(data.encoding!=='base64')throw Error('企業メモの保存形式を読み取れません。');
-  const binary=atob(data.content.replace(/\\s/g,''));
+  const binary=atob(data.content.replace(/\s/g,''));
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
   const parsed=JSON.parse(new TextDecoder('utf-8').decode(bytes));
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||!parsed.companies||typeof parsed.companies!=='object'||Array.isArray(parsed.companies))throw Error('企業メモのJSON形式が正しくありません。');
@@ -286,13 +286,13 @@ async function saveCompanyNote(name,note){
  let latest={schemaVersion:1,companies:{}},sha=null;
  try{
   const current=await gh.request('/repos/'+selected.full_name+'/contents/'+path+'?ref='+encodeURIComponent(selected.default_branch||'main'));
-  const binary=atob(current.content.replace(/\\s/g,'')),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const binary=atob(current.content.replace(/\s/g,'')),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
   const parsed=JSON.parse(new TextDecoder('utf-8').decode(bytes));
   if(parsed&&parsed.companies&&typeof parsed.companies==='object'&&!Array.isArray(parsed.companies))latest={schemaVersion:1,companies:parsed.companies};
   sha=current.sha;
  }catch(error){if(error.status!==404)throw error;}
  latest.companies[name]=note;
- const content=JSON.stringify(latest,null,2)+'\\n',bytes=new TextEncoder().encode(content);
+ const content=JSON.stringify(latest,null,2)+'\n',bytes=new TextEncoder().encode(content);
  let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
  const body={message:'企業情報を更新: '+name,content:btoa(binary),branch:selected.default_branch||'main'};
  if(sha)body.sha=sha;
