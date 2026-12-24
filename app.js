@@ -278,6 +278,7 @@ function closeFile(){
 }
 function bindClose(){const b=$('close-file');if(b)b.onclick=closeFile;const prev=$('match-prev'),next=$('match-next');if(prev)prev.onclick=()=>moveMatch(-1);if(next)next.onclick=()=>moveMatch(1);}
 $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){setStatus(e.message);}};
+$('pat-visibility').onclick=()=>{const input=$('pat'),visible=input.type==='password';input.type=visible?'text':'password';$('pat-visibility').textContent=visible?'隠す':'表示';$('pat-visibility').setAttribute('aria-pressed',String(visible));};
 $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
 $('repo-search').oninput=renderRepos;
