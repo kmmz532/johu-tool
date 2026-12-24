@@ -6,7 +6,7 @@ let gh=null,repos=[],selected=null,files=[],currentFilter='all',fileQuery='',ana
 let markdown=null,sanitizer=null,pdfjsPromise=null,mammothPromise=null,xlsxPromise=null,activeMatchIndex=0;
 const openFolders=new Set();
 const extractedText={};
-const TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
+const TOKEN_KEY='johu-oauth-token-v2',LEGACY_TOKEN_KEY='johu-github-token-v1',REPO_KEY='johu-selected-repo-v1';
 function savedValue(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
 function saveValue(key,value){try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);}catch(e){setStatus('ブラウザの保存領域を利用できません。');}}
 
@@ -112,12 +112,13 @@ function buildKnowledge(){
  return {companies:[...companies.values()].sort((a,b)=>b.files.length-a.files.length),selections,docs,dates};
 }
 function iconFor(path){const ext=extension(path);return ({md:'▤',mdx:'▤',pdf:'▧',json:'{}',csv:'▦',txt:'≡',docx:'▧',xlsx:'▦',png:'▧',jpg:'▧',jpeg:'▧'})[ext]||'·';}
-async function connect(token){
+async function connect(token,persistToken=true){
+ if(!persistToken)saveValue(TOKEN_KEY,'');
  const client=new GitHub(token);setStatus('GitHubに接続しています…');
  try{
   const available=await client.repos();
   gh=client;repos=available;renderRepos();show('picker');
-  saveValue(TOKEN_KEY,token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('');
+  if(persistToken)saveValue(TOKEN_KEY,token);$('account-label').textContent='GitHub connected';$('logout').hidden=false;setStatus('');
   const remembered=savedValue(REPO_KEY);
   if(remembered&&repos.some(r=>r.full_name===remembered))await openRepo(remembered);
   else if(remembered)setStatus('前回のリポジトリが見つかりません。別のリポジトリを選択してください。');
@@ -205,7 +206,7 @@ function renderTree(){
  const q=fileQuery.trim().toLowerCase(),list=q?files.filter(f=>f.path.toLowerCase().includes(q)):files;
  const autoOpen=new Set();
  if(q)for(const f of list){const parts=f.path.split('/');for(let i=1;i<parts.length;i++)autoOpen.add(parts.slice(0,i).join('/'));}
- $('tree').innerHTML=list.length?treeHtml(buildTree(list),'',autoOpen):'<p class="empty">一致するファイルがありません。</p>';
+ $('tree').innerHTML=list.length?treeHtml(buildTree(list),'',autoOpen):(q?'<p class="empty">ファイル名・パスに一致するファイルはありません。本文の検索結果は上に表示しています。</p>':'<p class="empty">ファイルがありません。</p>');
  const count=$('tree-match-count');if(count)count.textContent=q?(list.length+' 件'):(files.length+' 件');
  const expand=$('tree-expand');if(expand)expand.disabled=!list.length;
  const collapse=$('tree-collapse');if(collapse)collapse.disabled=!list.length;
@@ -324,10 +325,9 @@ function closeFile(){
 function bindClose(){const b=$('close-file');if(b)b.onclick=closeFile;const prev=$('match-prev'),next=$('match-next');if(prev)prev.onclick=()=>moveMatch(-1);if(next)next.onclick=()=>moveMatch(1);}
 $('oauth').onclick=async()=>{try{await initAuth();await startOAuth();}catch(e){setStatus(e.message);}};
 $('pat-visibility').onclick=()=>{const input=$('pat'),visible=input.type==='password';input.type=visible?'text':'password';$('pat-visibility').textContent=visible?'隠す':'表示';$('pat-visibility').setAttribute('aria-pressed',String(visible));};
-$('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim());$('pat').value='';}catch(err){setStatus(err.message);}};
+$('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').value.trim(),false);$('pat').value='';}catch(err){setStatus(err.message);}};
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
 $('repo-search').oninput=renderRepos;
-$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
 $('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();renderContentSearch(e.target.value);};
 $('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath,{query:$('file-search').value,index:Number(hit.dataset.hitIndex)||0});};
 $('file-view').addEventListener('keydown',e=>{if(e.key==='F3'){e.preventDefault();moveMatch(e.shiftKey?-1:1);}});
@@ -343,6 +343,7 @@ $('insights').onclick=e=>{const file=e.target.closest('[data-open-path]');if(fil
 $('change-repo').onclick=()=>show('picker');$('rescan').onclick=()=>openRepo(selected.full_name);$('clear-cache').onclick=async()=>{if(!confirm('このブラウザに保存された解析キャッシュをすべて削除しますか？'))return;const ok=await cacheClear();$('scan-state').textContent=ok?'解析キャッシュを削除しました。':'キャッシュを削除できませんでした。';};
 $('logout').onclick=()=>{gh=null;repos=[];selected=null;files=[];analysis={};for(const key of Object.keys(extractedText))delete extractedText[key];saveValue(TOKEN_KEY,'');$('account-label').textContent='';$('logout').hidden=true;show('welcome');setStatus('ログアウトしました。前回のリポジトリ選択は保存されています。');};
 try{
+ saveValue(LEGACY_TOKEN_KEY,'');
  await initAuth();const auth=await finishOAuth();
  if(auth)await connect(auth.token);
  else{
