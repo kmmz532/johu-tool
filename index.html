@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10151d"><meta name="description" content="GitHub上の就活情報を整理・管理するワークスペース。">
-<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=15">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=16">
 <title>Johu — Career Workspace</title>
-<script type="module" src="./app.js?v=15"></script>
+<script type="module" src="./app.js?v=16"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="./"><span class="brand-mark">J</span><span>johu<span class="brand-dot">.</span></span></a><div class="topbar-right"><span id="account-label" class="account-label"></span><button id="logout" class="quiet" hidden>ログアウト</button></div></header>
@@ -26,7 +26,7 @@
 <section id="workspace" hidden>
 <div class="workspace-head"><div><button id="change-repo" class="back">← リポジトリ選択</button><div class="eyebrow">CAREER WORKSPACE</div><h1 id="repo-title">—</h1><p id="repo-meta"></p></div><div class="workspace-actions"><button id="clear-cache" class="quiet">キャッシュ削除</button><button id="rescan" class="secondary">↻ 再解析</button></div></div>
 <div class="summary-grid" id="summary-grid"></div>
-<div class="content-grid"><aside class="panel structure-panel"><div class="panel-head"><h2>ファイル構造</h2><span id="file-count" class="count"></span></div><input id="file-search" class="file-search" type="search" placeholder="ファイル名・パスを検索" aria-label="ファイル名・パスを検索"><input id="content-search" class="file-search content-search-input" type="search" placeholder="ファイルの中身を検索…" aria-label="ファイルの中身を検索"><div id="content-search-results" class="content-search-results" hidden></div><div class="tree-toolbar"><span id="tree-match-count" class="tree-match-count">0 件</span><div><button id="tree-expand" class="tree-tool">すべて展開</button><button id="tree-collapse" class="tree-tool">すべて折りたたむ</button></div></div><div id="tree" class="tree" role="tree" aria-label="リポジトリのファイル"></div></aside>
+<div class="content-grid"><aside class="panel structure-panel"><div class="panel-head"><h2>ファイル構造</h2><span id="file-count" class="count"></span></div><input id="file-search" class="file-search content-search-input" type="search" placeholder="ファイル名・パス・ファイルの中身を検索…" aria-label="ファイル名・パス・ファイルの中身を検索"><div id="content-search-results" class="content-search-results" hidden></div><div class="tree-toolbar"><span id="tree-match-count" class="tree-match-count">0 件</span><div><button id="tree-expand" class="tree-tool">すべて展開</button><button id="tree-collapse" class="tree-tool">すべて折りたたむ</button></div></div><div id="tree" class="tree" role="tree" aria-label="リポジトリのファイル"></div></aside>
 <section class="panel detail-panel"><div id="file-view" class="file-preview-panel" hidden></div><div class="panel-head"><div><div class="eyebrow">REPOSITORY INSIGHTS</div><h2 id="detail-title">解析結果</h2></div><span id="scan-state" class="state">待機中</span></div><div id="insights" class="insights"></div><div id="knowledge" class="knowledge"></div></section></div>
 </section>
 </main>
