@@ -19,4 +19,4 @@ PDFは先頭30ページ、各文書は最大60,000文字まで抽出します。
 
 静的ホスティングで動作します。ビルド工程はありません。OAuthは `config.js` の公開Client ID / Worker URLを設定するか、共有OAuth設定を利用します。Client Secretやアクセストークンをソースコードに含めないでください。
 
-Personal Access Tokenはブラウザのメモリ内だけで使用し、永続化しません。Privateリポジトリを読むには `repo` 権限が必要です。
+GitHub OAuthのアクセストークンはログイン状態の維持のためブラウザのlocalStorageに保存します。Personal Access Tokenはメモリ内だけで使用し、永続化しません。PATで接続した場合はページを再読み込みすると再ログインが必要です。共有PCではOAuth接続後にログアウトしてください。Privateリポジトリを読むには `repo` 権限が必要です。
