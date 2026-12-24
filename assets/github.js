@@ -1,8 +1,8 @@
 const API='https://api.github.com';
 export class GitHub {
   constructor(token){this.token=token;}
-  async request(path){
-    const res=await fetch(API+path,{headers:{Authorization:'Bearer '+this.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store',redirect:'error'});
+  async request(path,options={}){
+    const res=await fetch(API+path,{method:options.method||'GET',headers:{Authorization:'Bearer '+this.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(options.body?{'Content-Type':'application/json'}:{})},body:options.body?JSON.stringify(options.body):undefined,cache:'no-store',redirect:'error'});
     if(!res.ok){
       let detail='';try{detail=(await res.json()).message||'';}catch{}
       const message=res.status===401?'GitHubの認証情報が無効または失効しています。再ログインしてください。':res.status===403?'GitHubへのアクセスが拒否されました。権限またはAPI利用制限を確認してください。':'GitHub API '+res.status+(detail?': '+detail:'');
