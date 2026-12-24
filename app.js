@@ -260,7 +260,7 @@ function renderCompanyDetail(knowledge){
 }
 function renderInsights(){
  const groups={};for(const f of files){const category=analysis[f.path]?.category||categorize(f.path);groups[category]=(groups[category]||0)+1;}
- const categories=Object.entries(groups).sort((a,b)=>b[1]-a[1]),analyzed=Object.keys(analysis).length;
+ const categories=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
  const docs=Object.values(analysis).filter(x=>x.status==='success').length,analyzed=Object.values(analysis).filter(x=>x.status==='success'||x.status==='failed').length,knowledge=buildKnowledge();
  $('summary-grid').innerHTML=[['FILES',files.length,'登録ファイル'],['COMPANIES',knowledge.companies.length,'企業候補'],['DOCUMENTS',docs,'内容を抽出したファイル']].map(x=>'<article class="metric"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span>'+x[2]+'</span></article>').join('');
  $('insights').innerHTML='<p class="insight-intro">テキスト・PDF・Word・Excelの内容を読み取り、情報カテゴリと企業候補を横断して整理しています。読み取り専用です。</p><div class="category-list">'+(categories.length?categories.map(([name,count])=>'<button class="category-item" data-category="'+esc(name)+'"><span>'+esc(name)+'</span><strong>'+count+'</strong></button>').join(''):'<p>ファイルが見つかりません。</p>')+'</div><div class="suggestion"><strong>解析対象</strong><p>テキスト・PDF・Word・Excelを最大100件、1ファイル1.5MB以下で解析。PDFは先頭30ページ、各文書は最大60,000文字まで抽出します。'+(analyzed-docs)+'件は対象外または抽出できませんでした。</p></div>'+renderAnalysisReport();
