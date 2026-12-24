@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10151d"><meta name="description" content="GitHub上の就活情報を整理・管理するワークスペース。">
-<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=16">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./assets/style.css?v=17">
 <title>Johu — Career Workspace</title>
-<script type="module" src="./app.js?v=16"></script>
+<script type="module" src="./app.js?v=17"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="./"><span class="brand-mark">J</span><span>johu<span class="brand-dot">.</span></span></a><div class="topbar-right"><span id="account-label" class="account-label"></span><button id="logout" class="quiet" hidden>ログアウト</button></div></header>
@@ -15,7 +15,7 @@
 <h1>就活の情報を、<br><span class="gradient">ひとつの場所に。</span></h1>
 <p class="lead">GitHubにあるあなたの情報を読み込み、今のファイル構成に合わせて整理します。<br>管理対象のリポジトリは、あなた自身が選択します。</p>
 <div class="connect-card"><div class="connect-icon">⌘</div><div class="connect-copy"><strong>GitHubと接続</strong><span>Privateリポジトリにも対応。選択したリポジトリだけを読み込みます。</span></div><button id="oauth" class="primary">GitHubでログイン <span>↗</span></button></div>
-<details class="pat-panel"><summary>Personal Access Tokenで接続</summary><form id="pat-form"><input id="pat" type="password" autocomplete="off" placeholder="github_pat_..." required><button id="pat-visibility" class="secondary" type="button" aria-controls="pat" aria-pressed="false">表示</button><button class="secondary">接続</button></form><small>認証情報はこのブラウザに保存され、次回から自動で再接続します。共有PCでは必ずログアウトしてください。Privateリポジトリの読み取り権限が必要です。</small></details>
+<details class="pat-panel"><summary>Personal Access Tokenで接続</summary><form id="pat-form"><input id="pat" type="password" autocomplete="off" placeholder="github_pat_..." required><button id="pat-visibility" class="secondary" type="button" aria-controls="pat" aria-pressed="false">表示</button><button class="secondary">接続</button></form><small>PATはメモリ内だけで使用し、ページを閉じると再ログインが必要です。ログイン状態を維持したい場合はGitHub OAuthを利用してください。Privateリポジトリの読み取り権限が必要です。</small></details>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 </section>
 <section id="picker" hidden>
