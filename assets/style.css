@@ -82,3 +82,5 @@ body.file-modal-open{overflow:hidden}
 
 /* Unified search: one query filters paths and searches extracted text. */
 .file-search.content-search-input{margin-bottom:12px;border-color:#9de4d144;background:#14232b}
+
+.company-add-form{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.company-add-form input{flex:1;min-width:150px}.company-edit-form{display:grid;gap:11px;margin:16px 0;padding:14px;background:#111a24;border:1px solid var(--line);border-radius:10px}.company-edit-form label{display:grid;gap:5px;color:var(--muted);font-size:11px}.company-edit-form input,.company-edit-form textarea{width:100%;min-width:0;background:#0d151f;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:10px;font:inherit;font-size:13px}.company-edit-form textarea{resize:vertical;line-height:1.6}.company-edit-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.company-edit-actions .company-note{overflow-wrap:anywhere}@media(max-width:700px){.company-add-form{width:100%}.company-add-form input{width:100%}.company-edit-form{padding:11px}}
