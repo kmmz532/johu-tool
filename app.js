@@ -135,7 +135,7 @@ function renderRepos(){
  $('repo-empty').hidden=list.length>0;
 }
 async function openRepo(name){
- closeFile();activeCompany='';selectedPath='';openFolders.clear();$('content-search').value='';$('content-search-results').hidden=true;$('content-search-results').innerHTML='';
+ closeFile();activeCompany='';selectedPath='';openFolders.clear();$('file-search').value='';fileQuery='';$('content-search-results').hidden=true;$('content-search-results').innerHTML='';
  selected=repos.find(r=>r.full_name===name);if(!selected)return;
  saveValue(REPO_KEY,selected.full_name);
  show('workspace');for(const key of Object.keys(extractedText))delete extractedText[key];$('repo-title').textContent=selected.name;$('repo-meta').textContent=selected.full_name+' · '+(selected.private?'Private':'Public');
@@ -228,12 +228,24 @@ async function analyzeContents(){
   if(cached){content=cached.text;analysis[f.path]={category:cached.category,extracted:true,status:'success',kind:extension(f.path),cached:true};}
   else{content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);const category=categorize(f.path,content);await cachePut(repo,f.path,f.sha,content,category);analysis[f.path]={category,extracted:true,status:'success',kind:extension(f.path),cached:false};}
   extractedText[f.path]=content;
- }catch(e){failed++;const reason=e?.message||String(e)||'原因不明のエラー';analysis[f.path]={category:categorize(f.path),status:'failed',error:true,errorMessage:reason,reason,kind:extension(f.path)};}
+ }catch(e){failed++;const reason=normalizeAnalysisError(e);analysis[f.path]={category:categorize(f.path),status:'failed',error:true,errorMessage:reason,reason,kind:extension(f.path)};}
  done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
  await Promise.all(Array.from({length:Math.min(3,candidates.length)},worker));
  const cachedCount=Object.values(analysis).filter(x=>x.cached).length;
  const success=Object.values(analysis).filter(x=>x.status==='success').length;
  $('scan-state').textContent='解析成功 '+success+' / '+files.length+' ファイル · '+failed+'件失敗';
+}
+function normalizeAnalysisError(error){
+ const raw=String(error?.message||error||'原因不明のエラー');
+ const status=Number(error?.status||error?.statusCode||raw.match(/(?:HTTP|status|ステータス)[^0-9]{0,8}(401|403|404|429|5\\d\\d)/i)?.[1]);
+ if(status===401)return 'GitHub認証エラー（401）。再ログインしてください。';
+ if(status===403)return 'GitHub APIのアクセス拒否（403）。権限またはAPI利用制限を確認してください。';
+ if(status===404)return 'ファイルが見つからないか、読み取り権限がありません（404）。';
+ if(status===429)return 'GitHub APIの利用制限に達しました（429）。時間をおいて再解析してください。';
+ if(status>=500&&status<600)return 'GitHub側で一時的なエラーが発生しました（'+status+'）。';
+ if(/network|fetch failed|failed to fetch|ネットワーク|通信/i.test(raw))return '通信エラー。ネットワーク接続を確認して再解析してください。';
+ if(/pdf|invalid.*pdf|文書.*解析/i.test(raw))return '文書の解析に失敗しました。ファイル形式や破損を確認してください。';
+ return raw.length>180?raw.slice(0,177)+'…':raw;
 }
 function renderAnalysisReport(){
  const groups=[
@@ -316,8 +328,8 @@ $('pat-form').onsubmit=async e=>{e.preventDefault();try{await connect($('pat').v
 $('refresh').onclick=async()=>{try{await loadRepos();}catch(e){setStatus(e.message);}};
 $('repo-search').oninput=renderRepos;
 $('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();};
-$('content-search').oninput=e=>renderContentSearch(e.target.value);
-$('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath,{query:$('content-search').value,index:Number(hit.dataset.hitIndex)||0});};
+$('file-search').oninput=e=>{fileQuery=e.target.value;renderTree();renderContentSearch(e.target.value);};
+$('content-search-results').onclick=e=>{const hit=e.target.closest('[data-content-path]');if(hit)openFile(hit.dataset.contentPath,{query:$('file-search').value,index:Number(hit.dataset.hitIndex)||0});};
 $('file-view').addEventListener('keydown',e=>{if(e.key==='F3'){e.preventDefault();moveMatch(e.shiftKey?-1:1);}});
 $('tree-expand').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=true;openFolders.add(d.dataset.folder);});};
 $('tree-collapse').onclick=()=>{$('tree').querySelectorAll('details.tree-folder').forEach(d=>{d.open=false;openFolders.delete(d.dataset.folder);});};
