@@ -212,12 +212,28 @@ function renderTree(){
 }
 async function analyzeContents(){
  const repo=selected.full_name;
- const candidates=files.filter(f=>(isTextFile(f)||isDocumentFile(f))&&(f.size||0)<=1500000).sort((a,b)=>{const score=f=>(/企業|会社|選考|面接|応募|es|履歴書|resume|schedule|予定|task|todo/i.test(f.path)?10:0)+(isDocumentFile(f)?3:0);return score(b)-score(a);}).slice(0,100);
+ const supported=files.filter(f=>isTextFile(f)||isDocumentFile(f));
+ const oversized=supported.filter(f=>(f.size||0)>1500000);
+ const eligible=supported.filter(f=>(f.size||0)<=1500000).sort((a,b)=>{const score=f=>(/企業|会社|選考|面接|応募|es|履歴書|resume|schedule|予定|task|todo/i.test(f.path)?10:0)+(isDocumentFile(f)?3:0);return score(b)-score(a);});
+ const candidates=eligible.slice(0,100),candidatePaths=new Set(candidates.map(f=>f.path));
+ for(const f of files){
+  if(!supported.includes(f))analysis[f.path]={status:'unsupported',kind:extension(f.path),reason:'本文抽出に対応していない形式'};
+  else if((f.size||0)>1500000)analysis[f.path]={status:'oversized',kind:extension(f.path),reason:'1ファイル1.5MBの上限を超過'};
+  else if(!candidatePaths.has(f.path))analysis[f.path]={status:'limit',kind:extension(f.path),reason:'解析上限100ファイルの対象外'};
+ }
  const queue=[...candidates];let done=0,failed=0;
  $('scan-state').textContent='内容を解析中 0/'+candidates.length;
- async function worker(){while(queue.length){const f=queue.shift();if(!f)break;try{const cached=await cacheGet(repo,f.path,f.sha);let content;if(cached){content=cached.text;analysis[f.path]={category:cached.category,extracted:true,kind:extension(f.path),cached:true};}else{content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);const category=categorize(f.path,content);await cachePut(repo,f.path,f.sha,content,category);analysis[f.path]={category,extracted:true,kind:extension(f.path),cached:false};}extractedText[f.path]=content;}catch(e){failed++;analysis[f.path]={category:categorize(f.path),error:true,kind:extension(f.path)};}done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
+ async function worker(){while(queue.length){const f=queue.shift();if(!f)break;try{
+  const cached=await cacheGet(repo,f.path,f.sha);let content;
+  if(cached){content=cached.text;analysis[f.path]={category:cached.category,extracted:true,status:'success',kind:extension(f.path),cached:true};}
+  else{content=isDocumentFile(f)?await extractDocumentText(f):await gh.file(selected,f.path,f.sha);const category=categorize(f.path,content);await cachePut(repo,f.path,f.sha,content,category);analysis[f.path]={category,extracted:true,status:'success',kind:extension(f.path),cached:false};}
+  extractedText[f.path]=content;
+ }catch(e){failed++;const reason=e?.message||String(e)||'原因不明のエラー';analysis[f.path]={category:categorize(f.path),status:'failed',error:true,errorMessage:reason,reason,kind:extension(f.path)};}
+ done++;$('scan-state').textContent='内容を解析中 '+done+'/'+candidates.length;}}
  await Promise.all(Array.from({length:Math.min(3,candidates.length)},worker));
- const cachedCount=Object.values(analysis).filter(x=>x.cached).length;$('scan-state').textContent='解析済み '+(done-failed)+' / '+done+' · キャッシュ '+cachedCount+'件利用'+(failed?' · '+failed+'件は読取不可':'');
+ const cachedCount=Object.values(analysis).filter(x=>x.cached).length;
+ const success=Object.values(analysis).filter(x=>x.status==='success').length;
+ $('scan-state').textContent='解析成功 '+success+' / '+files.length+' ファイル · '+failed+'件失敗';
 }
 function renderCompanyDetail(knowledge){
  const item=knowledge.companies.find(x=>x.name===activeCompany);
