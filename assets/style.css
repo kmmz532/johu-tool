@@ -84,3 +84,26 @@ body.file-modal-open{overflow:hidden}
 .file-search.content-search-input{margin-bottom:12px;border-color:#9de4d144;background:#14232b}
 
 .company-add-form{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.company-add-form input{flex:1;min-width:150px}.company-edit-form{display:grid;gap:11px;margin:16px 0;padding:14px;background:#111a24;border:1px solid var(--line);border-radius:10px}.company-edit-form label{display:grid;gap:5px;color:var(--muted);font-size:11px}.company-edit-form input,.company-edit-form textarea{width:100%;min-width:0;background:#0d151f;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:10px;font:inherit;font-size:13px}.company-edit-form textarea{resize:vertical;line-height:1.6}.company-edit-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.company-edit-actions .company-note{overflow-wrap:anywhere}@media(max-width:700px){.company-add-form{width:100%}.company-add-form input{width:100%}.company-edit-form{padding:11px}}
+
+/* Cross-file company view: stack heading and add-company controls on mobile. */
+.knowledge-head{align-items:center;min-width:0;flex-wrap:wrap}
+.knowledge-head>div{min-width:0;flex:1 1 100%}
+.knowledge-head h2{font-size:clamp(17px,4.5vw,22px);line-height:1.45;overflow-wrap:anywhere}
+.company-add-form{display:flex;align-items:stretch;gap:8px;width:100%;min-width:0;margin:8px 0 0}
+.company-add-form input{flex:1 1 0;width:1%;min-width:0}
+.company-add-form button{flex:0 0 auto;white-space:nowrap}
+.knowledge-item{min-width:0;overflow:hidden}
+.knowledge-item>small{overflow-wrap:anywhere;line-height:1.6}
+.knowledge-item>div{display:flex;flex-wrap:wrap;gap:5px}
+.related-file{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:700px){
+ .knowledge-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .knowledge-head>div{width:100%}
+ .company-add-form{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .company-add-form input{width:100%;min-width:0;padding:11px 10px}
+ .company-add-form button{padding:10px 12px;font-size:12px}
+ .knowledge-section>h3{line-height:1.5}
+ .company-open{min-width:0;align-items:flex-start;line-height:1.5}
+ .company-open span{flex:none}
+ .signal-status{white-space:normal;line-height:1.5}
+}
